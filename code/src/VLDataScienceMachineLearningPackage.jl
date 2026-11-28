@@ -65,6 +65,7 @@ include("Solvers.jl"); # solve(...) for iterative linear solvers (week 6) and fo
 include("Eigen.jl"); # qriteration and poweriteration: eigenvalues and eigenvectors
 include("GeneNetworks.jl"); # gene network models built from TOML config files (week 14, L14a)
 include("FixedStepMethods.jl"); # advance and integrate: explicit Euler and RK4 for ODEs (week 15, L15a)
+include("StructuredStateSpace.jl"); # legs, rollout, and fit_readout!: HiPPO-LegS state space models (week 15, L15c)
 include("Binary.jl"); # learn, classify, and confusion for binary classifiers (week 9)
 include("MDP.jl"); # Markov decision process functions and value iteration (weeks 11 and 12)
 include("Bandit.jl"); # solve(...) for multi-armed bandits and regret (week 10)
@@ -178,6 +179,11 @@ export discretize; # the bilinear or zero-order hold discretization of ẋ = A x
 export ExplicitEulerMethod, RungeKutta4Method; # the method tags (Types.jl)
 export advance; # one explicit Euler or RK4 step of dx/dt = f(x, p, t)
 export integrate; # a run of steps from t_start to t_final
+# Structured state space models (week 15, L15c, StructuredStateSpace.jl) -
+export MyMimoLegSHippoModel; # the model type (Types.jl); build(...) is in Factory.jl
+export legs; # the continuous HiPPO-LegS state and input matrices, one block per input channel
+export rollout; # the hidden states of a model for an input sequence
+export fit_readout!; # the ridge regression fit of the readout C
 # Classification (week 9, Binary.jl) -
 export learn; # train a classifier on labeled data
 export classify; # predict the labels of new data

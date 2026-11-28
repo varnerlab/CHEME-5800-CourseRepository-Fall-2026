@@ -1,0 +1,351 @@
+% L15c lecture companion. Notebook hashes and coverage are recorded in README.md.
+% Style files and Cornell seal are copied unchanged from the L14a deck (identical
+% to L13a, which matches the approved L6a deck). The figure is the light TikZ
+% PDF in ../figs (Fig-LegS-Model).
+%
+% Notation follows the lecture: the one-channel input u(t), the hidden state
+% x(t) in R^h (order h), the state matrix A, the input matrix B, the readout C,
+% the output yhat, the LegS entries a_ik and b_i, the Legendre polynomials P_n,
+% the warped time 2 exp(-(t - s)) - 1, the step Delta t, the input u_k held
+% over step k, the discrete matrices Abar and Bbar, the channel counts d_in and
+% d_out, the LegS blocks A_LegS and b_LegS, the hidden state size H = h d_in,
+% the block x^(j)_k of channel j, the state matrix X (T x H), the target
+% matrix Y (T x d_out), the regularization parameter delta, the loss L(C), and
+% the forecast horizon tau.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{vnslides}
+\renewcommand{\vnlecturecode}{L15c}
+\newcommand{\lecturelink}{https://github.com/varnerlab/CHEME-5800-CourseRepository-Fall-2026/blob/main/weeks/week-15/L15c/CHEME-5800-L15c-Lecture-StructuredStateSpaceModels-Fall-2026.ipynb}
+\newcommand{\examplelink}{https://github.com/varnerlab/CHEME-5800-CourseRepository-Fall-2026/blob/main/weeks/week-15/L15c/CHEME-5800-L15c-Example-TwoChannelForecast-Fall-2026.ipynb}
+\newcommand{\sfourlink}{https://arxiv.org/abs/2111.00396}
+\newcommand{\hippolink}{https://arxiv.org/abs/2008.07669}
+\newcommand{\warplink}{https://arxiv.org/abs/2206.12037}
+\newcommand{\lecturesource}[1]{\note{[Sources]\par
+  \href{\lecturelink}{L15c lecture: Structured State Space Models.}\par
+  #1\par[/Sources]}}
+\newcommand{\din}{d_{\text{in}}}
+\newcommand{\dout}{d_{\text{out}}}
+\newcommand{\Alegs}{\mathbf{A}_{\text{LegS}}}
+\newcommand{\blegs}{\mathbf{b}_{\text{LegS}}}
+
+\title{\texorpdfstring{{\vnheavy L15c}: Structured State Space Models}{L15c: Structured State Space Models}}
+\subtitle{\texorpdfstring{HiPPO-LegS, several channels, and the ridge readout\\[3pt]CHEME 5800 Cornell University}{HiPPO-LegS, several channels, and the ridge readout; CHEME 5800 Cornell University}}
+\author{Copyright Jeffrey Varner 2026. All Rights Reserved}
+
+\begin{document}
+\special{pdf:minorversion 7}
+\vntitlepage
+
+\begin{frame}{Objectives for Today}
+  Can a linear state space model forecast a signal from its past values?
+
+  \vspace{0.4em}
+  {\large\textbf{\ink{Today's concepts}}}
+  \vspace{0.2em}
+  \begin{itemize}\setlength{\itemsep}{0.4em}
+    \item \hilite{Build the LegS state space model}: the HiPPO-LegS matrices
+      make the state hold the coefficients of a polynomial approximation of the
+      past input. The model is stable, and the time step sets how many past
+      steps affect the state.
+    \item \hilite{Extend the model to several inputs and outputs}: each input
+      channel gets its own copy of the LegS model, which makes the state matrix
+      block diagonal. One readout matrix combines all the copies.
+    \item \hilite{Fit the readout by ridge regression}: with the state and
+      input matrices fixed, the output is linear in the readout. One linear
+      solve fits it, to reconstruct a past input or to forecast a later one.
+  \end{itemize}
+  \slidenote{Lecture:}{\href{\lecturelink}{Structured State Space Models}}
+  \lecturesource{Introduction and three Learning Objectives.}
+\end{frame}
+
+\begin{frame}{Lecture and Example}
+  \textbf{\ink{Lecture:}}
+  \href{\lecturelink}{Structured State Space Models}
+
+  In this lecture, we use a linear state space model to summarize the history
+  of a signal and to forecast its next values. The state and input matrices
+  come from a fixed rule, called HiPPO-LegS, and only the matrix that maps the
+  state to the output is fit to data.
+
+  \vspace{1.1em}
+  \textbf{\ink{Example:}}
+  \href{\examplelink}{Forecast a two-channel signal}
+
+  In this example, we build a LegS model with two input channels and two
+  output channels, and fit its readout to forecast a noisy two-channel signal
+  one step ahead. We compare the forecast on held-out data with the best
+  forecast the noise allows.
+  \lecturesource{Introduction and the Examples section.}
+\end{frame}
+
+\begin{frame}{Structured State Space Models}
+  We add an output, and choose $\mathbf{A}$ and $\mathbf{B}$ so that the past
+  input can be approximately recovered from the state:
+  \[
+    \boxed{\underbrace{\dot{\mathbf{x}}(t)=\mathbf{A}\,\mathbf{x}(t)+\mathbf{B}\,u(t)}_{\text{state equation}},\qquad
+    \underbrace{\hat{y}(t)=\mathbf{C}\,\mathbf{x}(t)}_{\text{readout}}}
+  \]
+  \vspace{-0.4em}
+  \begin{itemize}\setlength{\itemsep}{0.2em}
+    \item $u(t)\in\mathbb{R}$ is an input signal with one channel.
+    \item $\mathbf{x}(t)\in\mathbb{R}^{h}$ is the \hilite{hidden state} of $h$
+      entries, and $\dot{\mathbf{x}}(t)$ is its time derivative. It summarizes
+      the input up to time $t$ and is never measured.
+    \item $\mathbf{A}\in\mathbb{R}^{h\times h}$ is the state matrix,
+      $\mathbf{B}\in\mathbb{R}^{h\times 1}$ is the input matrix, and the
+      \hilite{readout} $\mathbf{C}\in\mathbb{R}^{1\times h}$ maps the hidden
+      state to the output $\hat{y}(t)$.
+  \end{itemize}
+
+  The model is \hilite{structured} because $\mathbf{A}$ has a special form, set
+  by a fixed rule. Here $\mathbf{A}$ and $\mathbf{B}$ stay fixed, and only
+  $\mathbf{C}$ is fit.
+  \slidenote{S4:}{\href{\sfourlink}{Gu, Goel, and R\'e (2022), a neural network that starts from these matrices and trains them}}
+  \lecturesource{Introduction: the S4 sentence. HiPPO-LegS State Space Models: the opening paragraph and the structured state space model box.}
+\end{frame}
+
+\begin{frame}{The HiPPO-LegS Matrices}
+  HiPPO chooses $\mathbf{A}$ and $\mathbf{B}$ so that the hidden state holds
+  the coefficients of a polynomial approximation of the past input. LegS uses
+  the \hilite{Legendre polynomials} $P_{0},P_{1},\dots$, where $P_{n}$ has
+  degree $n$. They are orthogonal on $[-1,1]$:
+  $\int_{-1}^{1}P_{m}(z)\,P_{n}(z)\,dz=0$ whenever $m\neq n$. For an order
+  $h\ge1$, the entries are:
+  \[
+    \boxed{a_{ik}=\begin{cases}-\sqrt{(2i-1)(2k-1)} & \text{if } i>k\\ -i & \text{if } i=k\\ 0 & \text{if } i<k\end{cases},\qquad b_{i}=\sqrt{2i-1},\qquad i,k=1,\dots,h}
+  \]
+  Because $\mathbf{A}$ is lower triangular, its eigenvalues are its diagonal
+  entries $-1,-2,\dots,-h$. Every eigenvalue is negative, which makes the model
+  stable: without an input, the hidden state decays to zero.
+  \slidenote{HiPPO:}{\href{\hippolink}{High-order Polynomial Projection Operators, Gu and coauthors (2020)}}
+  \lecturesource{The HiPPO-LegS Matrices: the HiPPO paragraph, the HiPPO-LegS matrices box, and the stability sentence.}
+\end{frame}
+
+\begin{frame}{The Hidden State Is a Fading Memory}
+  The LegS matrices were first derived for a model whose rates are divided by
+  the time $t$. S4 drops that factor, so that $\mathbf{A}$ and $\mathbf{B}$ stay
+  constant in time. This model still projects the input history onto Legendre
+  polynomials, in a warped time variable:
+  \[
+    u(s)\approx\sum_{i=1}^{h}x_{i}(t)\,\sqrt{2i-1}\;P_{i-1}\Big(\underbrace{2e^{-(t-s)}-1}_{\text{warped time}}\Big),\qquad s\le t
+  \]
+  where $t-s$ is the age of the input at time $s$. The approximation improves
+  as the order $h$ grows.
+  \begin{itemize}\setlength{\itemsep}{0.25em}
+    \item The warped time runs from $1$ now toward $-1$ in the distant past.
+      Older inputs crowd near $-1$, where a few polynomials cannot follow fast
+      changes.
+    \item The projection weights the input at age $t-s$ by $e^{-(t-s)}$. The
+      hidden state is a \hilite{fading memory}: recent inputs count the most.
+  \end{itemize}
+  \slidenote{Warped time:}{\href{\warplink}{Gu and coauthors (2023), How to Train Your HiPPO}}
+  \lecturesource{The HiPPO-LegS Matrices: the time-invariant model, the warped-time projection, and the two paragraphs after it.}
+\end{frame}
+
+\begin{frame}{Discrete Time}
+  We step the model on a grid of times with the bilinear discretization. With
+  the step $\Delta t$, the input $u_{k}$ held over step $k$, and the starting
+  state $\mathbf{x}_{0}=\mathbf{0}$:
+  \[
+    \mathbf{x}_{k}=\bar{\mathbf{A}}\,\mathbf{x}_{k-1}+\bar{\mathbf{B}}\,u_{k},\qquad
+    \hat{y}_{k}=\mathbf{C}\,\mathbf{x}_{k},\qquad k=1,2,\dots
+  \]
+  where $\bar{\mathbf{A}}$ and $\bar{\mathbf{B}}$ are the bilinear
+  discretizations of $\mathbf{A}$ and $\mathbf{B}$. The bilinear
+  discretization keeps the stability of the continuous model for any step.
+
+  \vspace{0.4em}
+  The step $\Delta t$ sets how many past steps affect the state:
+  \begin{itemize}\setlength{\itemsep}{0.4em}
+    \item The slowest eigenvalue of $\mathbf{A}$, which is $-1$, becomes the
+      eigenvalue $(1-\Delta t/2)/(1+\Delta t/2)\approx e^{-\Delta t}$ of
+      $\bar{\mathbf{A}}$ for a small step.
+    \item For a small step, the slowest mode falls to about $e^{-1}$ of its size
+      after $1/\Delta t$ steps. Inputs older than about $1/\Delta t$ steps have
+      little effect on the state.
+  \end{itemize}
+  \lecturesource{The HiPPO-LegS Matrices, Discrete Time: the recursion and the memory paragraph.}
+\end{frame}
+
+\begin{frame}{Several Inputs and Outputs}
+  With $\din$ input channels, we run one \hilite{LegS filter}, a copy of the
+  one-channel model of order $h$, for each channel. For the input vector
+  $\mathbf{u}(t)\in\mathbb{R}^{\din}$, the state and input matrices are:
+  \[
+    \boxed{\mathbf{A}=\begin{pmatrix}\Alegs & & \\ & \ddots & \\ & & \Alegs\end{pmatrix},\qquad
+    \mathbf{B}=\begin{pmatrix}\blegs & & \\ & \ddots & \\ & & \blegs\end{pmatrix}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.35em}
+    \item $\Alegs\in\mathbb{R}^{h\times h}$ and $\blegs\in\mathbb{R}^{h}$ are
+      the LegS matrices of order $h$, with $\din$ blocks on each diagonal and
+      zeros elsewhere.
+    \item The hidden state $\mathbf{x}(t)\in\mathbb{R}^{H}$ has $H=h\,\din$
+      entries.
+    \item The readout $\mathbf{C}\in\mathbb{R}^{\dout\times H}$ maps the hidden
+      state to the output $\hat{\mathbf{y}}(t)\in\mathbb{R}^{\dout}$ of $\dout$
+      channels, and any of its entries can be nonzero.
+  \end{itemize}
+  \lecturesource{Several Inputs and Outputs: the opening paragraph and the block-diagonal LegS model box.}
+\end{frame}
+
+\begin{frame}{A LegS Model with Several Channels}
+  \centering
+  \includegraphics[width=\textwidth,height=0.58\paperheight,keepaspectratio]{assets/Fig-LegS-Model.pdf}
+
+  \vspace{0.4em}
+  \raggedright
+  Each input channel drives its own LegS filter of order $h$, and the filters
+  never exchange information. The readout $\mathbf{C}$ combines their hidden
+  states into each output, and it is the only part fit to data.
+  \lecturesource{Several Inputs and Outputs: the LegS model figure and its caption.
+    Figure: ../figs/Fig-LegS-Model/Fig-LegS-Model.pdf (light TikZ build).}
+\end{frame}
+
+\begin{frame}{The Channels Meet in the Readout}
+  \begin{itemize}\setlength{\itemsep}{0.5em}
+    \item The eigenvalues of $\mathbf{A}$ are those of $\Alegs$, repeated once
+      for each channel, and the model stays stable.
+    \item Because the inverse of a block-diagonal matrix is block diagonal, each
+      diagonal block of $\bar{\mathbf{A}}$ is the discretization
+      $\bar{\mathbf{A}}_{\text{LegS}}$, and each diagonal block of
+      $\bar{\mathbf{B}}$ is $\bar{\mathbf{b}}_{\text{LegS}}$.
+    \item Input channel $j$ drives only block $j$ of the hidden state, written
+      $\mathbf{x}^{(j)}_{k}$. Only the readout combines the channels: each output
+      can use the hidden states of every channel.
+  \end{itemize}
+
+  \vspace{0.5em}
+  S4 also runs one filter per channel, and it mixes the channels with a small
+  neural network between stacked layers of filters. Here a single dense readout
+  does the mixing.
+
+  \vspace{0.5em}
+  Recurrent neural networks, such as long short-term memory (LSTM) networks,
+  instead learn a nonlinear state update from data. We'll study them next
+  semester.
+  \lecturesource{Several Inputs and Outputs: the eigenvalue and discretization paragraph, the coupling paragraph, and the S4 and LSTM paragraph.}
+\end{frame}
+
+\begin{frame}{Fitting the Readout}
+  With $\bar{\mathbf{A}}$ and $\bar{\mathbf{B}}$ fixed, the hidden states depend
+  only on the input sequence. The output
+  $\hat{\mathbf{y}}_{k}=\mathbf{C}\,\mathbf{x}_{k}$ is linear in the readout,
+  and fitting $\mathbf{C}$ is a ridge regression problem.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{0.4em}
+    \item Step the hidden state through the inputs
+      $\mathbf{u}_{1},\dots,\mathbf{u}_{T}$ from $\mathbf{x}_{0}=\mathbf{0}$.
+      Stack the hidden states as the rows of $\mathbf{X}\in\mathbb{R}^{T\times H}$,
+      with row $k$ equal to $\mathbf{x}_{k}^{\top}$.
+    \item Stack the \hilite{targets}, the outputs we want at each step, as the
+      rows of $\mathbf{Y}\in\mathbb{R}^{T\times\dout}$, with row $k$ equal to
+      $\mathbf{y}_{k}^{\top}$.
+  \end{itemize}
+  The readout minimizes:
+  \[
+    \mathcal{L}(\mathbf{C})=\underbrace{\sum_{k=1}^{T}\left\|\mathbf{y}_{k}-\mathbf{C}\,\mathbf{x}_{k}\right\|^{2}}_{\text{squared error}}+\underbrace{\delta\,\|\mathbf{C}\|_{F}^{2}}_{\text{penalty}}
+  \]
+  where $\delta\ge0$ is the regularization parameter and
+  $\|\mathbf{C}\|_{F}^{2}$ is the sum of the squared entries of $\mathbf{C}$.
+  \lecturesource{Fitting the Readout: the opening paragraph and the ridge regression box, through the loss.}
+\end{frame}
+
+\begin{frame}{The Ridge Readout}
+  The minimizer of the loss is:
+  \[
+    \boxed{\hat{\mathbf{C}}^{\top}=\left(\mathbf{X}^{\top}\mathbf{X}+\delta\,\mathbf{I}\right)^{-1}\mathbf{X}^{\top}\mathbf{Y}}
+  \]
+  where $\mathbf{I}$ is the $H\times H$ identity matrix. The inverse exists for
+  every $\delta>0$, and for $\delta=0$ when the columns of $\mathbf{X}$ are
+  linearly independent.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item Column $j$ of $\mathbf{Y}$ holds the targets of output channel $j$,
+      and row $j$ of $\mathbf{C}$ is its readout.
+    \item Every output channel shares the matrix
+      $\mathbf{X}^{\top}\mathbf{X}+\delta\,\mathbf{I}$, and one linear solve
+      with $\dout$ right-hand sides fits the whole readout.
+    \item The fit needs no gradient descent, because the loss is quadratic in
+      $\mathbf{C}$.
+    \item With many hidden states, the columns of $\mathbf{X}$ can be nearly
+      linearly dependent. Then $\mathbf{X}^{\top}\mathbf{X}$ is ill
+      conditioned, and a small $\delta$ lets the readout fit the noise in the
+      training targets.
+  \end{itemize}
+  \lecturesource{Fitting the Readout: the minimizer in the ridge regression box and the two paragraphs after it.}
+\end{frame}
+
+\begin{frame}{Reconstruct or Forecast}
+  The targets set the task. With $\mathbf{y}_{k}=\mathbf{u}_{k-\tau}$, for a
+  shift of $\tau\ge1$ steps, the readout reconstructs the input $\tau$ steps
+  back, which tests how well the hidden state keeps older inputs. With
+  $\mathbf{y}_{k}=\mathbf{u}_{k+\tau}$, the readout forecasts the input $\tau$
+  steps ahead.
+
+  \vspace{0.3em}
+  Given $\mathbf{u}_{1},\dots,\mathbf{u}_{T}$ and a forecast horizon of
+  $\tau\ge1$ steps, the hidden states come from the rows of
+  $\mathbf{U}_{\text{input}}$, and row $k$ of $\mathbf{Y}$ is the target of
+  $\mathbf{x}_{k}$:
+  \[
+    \mathbf{U}_{\text{input}}=\begin{pmatrix}\mathbf{u}_{1}^{\top}\\ \vdots\\ \mathbf{u}_{T-\tau}^{\top}\end{pmatrix},\qquad
+    \mathbf{Y}=\begin{pmatrix}\mathbf{u}_{1+\tau}^{\top}\\ \vdots\\ \mathbf{u}_{T}^{\top}\end{pmatrix}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.4em}
+    \item We fit the readout on the early part of the series, and test the
+      forecast on the later part, which the fit never saw.
+    \item When the signal is a predictable part plus independent noise, the
+      noise variance is a floor on the mean squared error of any forecast.
+  \end{itemize}
+  \lecturesource{Reconstruct or Forecast: the opening paragraph, the forecasting pair box, and the closing paragraph.}
+\end{frame}
+
+\begin{frame}{Example: Forecast a Two-Channel Signal}
+  In this example, each channel of the signal is a sinusoid at its own
+  frequency plus random noise. We forecast both channels one step ahead:
+
+  \vspace{0.2em}
+  \begin{enumerate}\setlength{\itemsep}{0.3em}
+    \item Generate the two-channel signal, and plot it.
+    \item Shift the signal by the forecast horizon to align each input with its
+      target, and split the pair in time. Step the hidden state of a two-channel
+      LegS model through the inputs, and fit the readout by ridge regression.
+    \item Measure the forecast error and correlation, and compare the test error
+      with the noise floor. Change the order of the LegS filters to see how many
+      Legendre coefficients per channel the forecast needs.
+  \end{enumerate}
+
+  \vspace{0.2em}
+  Shrink the regularization parameter, or forecast further ahead, and rerun to
+  see how the training and test errors change.
+  \slidenote{Example:}{\href{\examplelink}{Forecast a two-channel signal}}
+  \lecturesource{Examples section: the example box. Companion example: the introduction, Tasks 1--3, and Things to Try.}
+\end{frame}
+
+\begin{frame}{Summary}
+  The LegS model sets its state and input matrices by the HiPPO-LegS rule and
+  fits only its readout.
+
+  \vspace{0.5em}
+  {\large\textbf{\ink{Key takeaways}}}
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{0.6em}
+    \item \textbf{\ink{The LegS state summarizes the input history.}} Its
+      entries are Legendre coefficients of the past input, with older inputs
+      weighted less.
+    \item \textbf{\ink{One filter per channel, one dense readout.}} The state and
+      input matrices are block diagonal, and the readout combines every channel.
+    \item \textbf{\ink{The readout is a ridge regression.}} One linear solve fits
+      it, and the targets decide between reconstructing a past input and
+      forecasting a later one.
+  \end{itemize}
+
+  \vspace{0.5em}
+  The hidden state holds a fading summary of the input history, and the
+  readout turns that summary into a reconstruction or a forecast.
+  \lecturesource{Summary: the opening paragraph and three key takeaways.}
+\end{frame}
+
+\end{document}

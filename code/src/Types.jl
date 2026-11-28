@@ -1642,3 +1642,54 @@ mutable struct MyGeneNetworkModel <: AbstractProcessModel
     MyGeneNetworkModel() = new()
 end
 # -- GENE NETWORKS ABOVE HERE --------------------------------------------------------------------- #
+
+# -- STRUCTURED STATE SPACE MODELS BELOW HERE (week 15, L15c) ------------------------------------- #
+"""
+    mutable struct MyMimoLegSHippoModel
+
+A discrete-time structured state space model with the HiPPO-LegS state and input matrices (week 15,
+L15c). Each of the `d_in` input channels drives its own LegS filter of order `h`, so the hidden
+state has `H = h ⋅ d_in` entries. The model steps the recursion
+
+    x_k = Ā x_{k-1} + B̄ u_k,    ŷ_k = C x_k,    k = 1, 2, …, T
+
+where `Ā` and `B̄` are the bilinear discretization of the continuous matrices `A` and `B` at the
+step `Δt`. The matrices `A`, `B`, `Ā`, and `B̄` stay fixed. Training changes only the readout `C`.
+
+### Fields
+- `h::Int64`: the LegS order of each input channel, the number of hidden states it keeps.
+- `d_in::Int64`: the number of input channels.
+- `d_out::Int64`: the number of output channels.
+- `Δt::Float64`: the time step of the discretization.
+- `A::Matrix{Float64}`: the continuous state matrix, size `(H, H)`, block diagonal with one LegS block per channel.
+- `B::Matrix{Float64}`: the continuous input matrix, size `(H, d_in)`.
+- `Ā::Matrix{Float64}`: the discrete state matrix, size `(H, H)`.
+- `B̄::Matrix{Float64}`: the discrete input matrix, size `(H, d_in)`.
+- `C::Matrix{Float64}`: the readout matrix, size `(d_out, H)`; [`fit_readout!`](@ref) sets it.
+- `x₀::Vector{Float64}`: the hidden state before the first step, length `H`; zero unless it is set.
+
+### How to create one
+Call `build(MyMimoLegSHippoModel, (h = 64, d_in = 2, d_out = 2, Δt = 1.0))`, defined in Factory.jl.
+"""
+mutable struct MyMimoLegSHippoModel
+
+    # sizes and the time step -
+    h::Int64 # LegS order of each input channel
+    d_in::Int64 # number of input channels
+    d_out::Int64 # number of output channels
+    Δt::Float64 # time step of the discretization
+
+    # the continuous and discrete state and input matrices -
+    A::Matrix{Float64} # continuous state matrix (H × H)
+    B::Matrix{Float64} # continuous input matrix (H × d_in)
+    Ā::Matrix{Float64} # discrete state matrix (H × H)
+    B̄::Matrix{Float64} # discrete input matrix (H × d_in)
+
+    # the readout and the starting hidden state -
+    C::Matrix{Float64} # readout matrix (d_out × H), set by fit_readout!
+    x₀::Vector{Float64} # hidden state before the first step (length H)
+
+    # empty constructor: new() makes a model with no fields set; build(...) in Factory.jl fills them in -
+    MyMimoLegSHippoModel() = new()
+end
+# -- STRUCTURED STATE SPACE MODELS ABOVE HERE ----------------------------------------------------- #

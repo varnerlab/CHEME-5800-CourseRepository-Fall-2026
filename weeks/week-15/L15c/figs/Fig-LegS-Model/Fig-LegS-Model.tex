@@ -1,0 +1,80 @@
+% L15c figure: a structured state space model with one HiPPO-LegS filter per
+% input channel and a shared readout.
+%
+% Each input channel u_{k,j} drives its own LegS filter, which keeps h hidden
+% states. The filters do not exchange information: the state matrix is block
+% diagonal. The readout C reads the hidden states of every filter and returns
+% the output y-hat_k. The filters are frozen (gray label); only the readout is
+% fit to data, by ridge regression (red).
+%
+% Drawn on November 27, 2026 with the palette and build of the L15a figures.
+% The notebook SVG carries a dark palette added by theme_svg.py; keep new colors
+% in that script's mapping when changing the palette here.
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath}
+\usepackage[no-math]{fontspec}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{\setsansfont{TeX Gyre Heros}}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta, positioning, calc, fit}
+
+% Ink and gray draw the inputs and the frozen filters, blue draws the hidden
+% states, and red draws the readout that is fit to data.
+\definecolor{vnink}{HTML}{202124}
+\definecolor{gdblue}{HTML}{0091FF}
+\definecolor{evred}{HTML}{D93025}
+\definecolor{gdgray}{HTML}{6D7278}
+
+\newcommand{\vx}{\mathbf{x}}
+\newcommand{\Abar}{\bar{\mathbf{A}}_{\mathrm{LegS}}}
+\newcommand{\bbar}{\bar{\mathbf{b}}_{\mathrm{LegS}}}
+
+\tikzset{
+  filter/.style={draw=gdblue, line width=1.0pt, rounded corners=4pt,
+    minimum width=6.4cm, minimum height=1.25cm, align=center, inner sep=4pt,
+    text=vnink, font=\small},
+  readout/.style={draw=evred, line width=1.2pt, rounded corners=4pt,
+    minimum width=2.2cm, align=center, inner sep=4pt, text=vnink, font=\small},
+  flow/.style={draw=vnink, line width=0.9pt, -{Stealth[length=2.4mm, width=1.8mm]}},
+  inlab/.style={text=vnink, font=\small, anchor=east},
+  graylab/.style={text=gdgray, font=\small},
+  redlab/.style={text=evred, font=\small},
+  bluelab/.style={text=gdblue, font=\small},
+  dots/.style={text=vnink, font=\large},
+  group/.style={draw=gdgray, line width=0.6pt, dash pattern=on 3pt off 2pt,
+    rounded corners=6pt, inner sep=7pt},
+}
+
+\begin{document}
+\begin{tikzpicture}
+
+% the LegS filters, one per input channel -
+\node[filter] (f1) at (0, 2.1) {LegS filter of channel $1$\\[2pt]
+  $\vx^{(1)}_{k} = \Abar\,\vx^{(1)}_{k-1} + \bbar\,u_{k,1}$};
+\node[filter] (f2) at (0, 0.45) {LegS filter of channel $2$\\[2pt]
+  $\vx^{(2)}_{k} = \Abar\,\vx^{(2)}_{k-1} + \bbar\,u_{k,2}$};
+\node[dots] at (0, -0.65) {$\vdots$};
+\node[filter] (f3) at (0, -1.85) {LegS filter of channel $d_{\mathrm{in}}$\\[2pt]
+  $\vx^{(d_{\mathrm{in}})}_{k} = \Abar\,\vx^{(d_{\mathrm{in}})}_{k-1} + \bbar\,u_{k,d_{\mathrm{in}}}$};
+
+% the inputs -
+\foreach \f/\name in {f1/{u_{k,1}}, f2/{u_{k,2}}, f3/{u_{k,d_{\mathrm{in}}}}} {
+  \draw[flow] ($(\f.west) + (-1.5, 0)$) node[inlab] {$\name$} -- (\f.west);
+}
+
+% the frozen filters, grouped: their hidden states make up x_k -
+\node[group, fit=(f1) (f2) (f3)] (frozen) {};
+\node[graylab, anchor=south] at (frozen.north) {frozen: $\bar{\mathbf{A}}$ and $\bar{\mathbf{B}}$ come from LegS};
+\node[bluelab, anchor=north] at (frozen.south) {hidden state $\vx_{k}$, with $H = h\,d_{\mathrm{in}}$ entries};
+
+% the readout, which reads every filter; its height matches the dashed group (filter tops and bottoms plus 7 pt) -
+\node[readout, minimum height=5.69cm] (C) at (5.6, 0.125) {readout\\[2pt] $\mathbf{C}$\\[2pt] $d_{\mathrm{out}}\times H$};
+\foreach \f in {f1, f2, f3} {
+  \draw[flow] (\f.east) -- (\f.east -| C.west);
+}
+\node[redlab, anchor=south] at (C.north) {fit by ridge regression};  % the same height as the frozen label: the readout box spans the dashed group
+
+% the output -
+\draw[flow] (C.east) -- ++(1.4, 0) node[text=vnink, font=\small, anchor=west] {$\hat{\mathbf{y}}_{k} = \mathbf{C}\,\vx_{k}$};
+
+\end{tikzpicture}
+\end{document}

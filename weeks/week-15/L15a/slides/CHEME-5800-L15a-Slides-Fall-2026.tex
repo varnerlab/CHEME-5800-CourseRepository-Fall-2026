@@ -1,0 +1,483 @@
+% L15a lecture companion. Notebook hashes and coverage are recorded in README.md.
+% Style files and Cornell seal are copied unchanged from the L14a deck (identical
+% to L13a, which matches the approved L6a deck). The two figures are the light
+% TikZ PDFs in ../figs (Fig-Euler-Steps and Fig-RungeKutta-Stages).
+%
+% Notation follows the lecture: the start and final times t_0 and t_f, the
+% state x(t) in R^n (n states), the input u(t) in R^d (d inputs), the
+% right-hand side f, the initial state x_0, the Lipschitz constant L, the
+% number of steps N, the step Delta t, the grid t_k, the exact state x(t_k),
+% the computed state xhat_k, the local error ell_{k+1}, the global error e_k,
+% the bound M on the second derivative, the order p, the steady state
+% (x*, u*), the Jacobian A, the deviation Delta x, the eigenvectors v_i and
+% eigenvalues lambda_i, the mode coefficients c_i, the amplitude y(t), the
+% stages k_i, the number of stages q, the coefficients a_ij, the stage-time
+% numbers c_i, and the weights b_i. The lecture uses c_i both for the mode
+% coefficients and for the stage times.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{vnslides}
+\renewcommand{\vnlecturecode}{L15a}
+\newcommand{\lecturelink}{https://github.com/varnerlab/CHEME-5800-CourseRepository-Fall-2026/blob/main/weeks/week-15/L15a/CHEME-5800-L15a-Lecture-InitialValueProblems-Fall-2026.ipynb}
+\newcommand{\examplelink}{https://github.com/varnerlab/CHEME-5800-CourseRepository-Fall-2026/blob/main/weeks/week-15/L15a/CHEME-5800-L15a-Example-ExplicitMethods-Fall-2026.ipynb}
+\newcommand{\derivationlink}{https://github.com/varnerlab/CHEME-5800-CourseRepository-Fall-2026/blob/main/weeks/week-15/L15a/CHEME-5800-L15a-Advanced-Derivation-EulerErrorAndStability-Fall-2026.ipynb}
+\newcommand{\lablink}{https://github.com/varnerlab/CHEME-5800-CourseRepository-Fall-2026/blob/main/weeks/week-15/L15b/CHEME-5800-L15b-Lab-ExplicitMethods-Fall-2026.ipynb}
+\newcommand{\hairerlink}{https://doi.org/10.1007/978-3-540-78862-1}
+\newcommand{\lecturesource}[1]{\note{[Sources]\par
+  \href{\lecturelink}{L15a lecture: Initial Value Problems and Explicit Methods.}\par
+  #1\par[/Sources]}}
+\newcommand{\xh}{\hat{\mathbf{x}}}
+
+\title{\texorpdfstring{{\vnheavy L15a}: Initial Value Problems and Explicit Methods}{L15a: Initial Value Problems and Explicit Methods}}
+\subtitle{\texorpdfstring{Explicit Euler, error, stability, and Runge–Kutta methods\\[3pt]CHEME 5800 Cornell University}{Explicit Euler, error, stability, and Runge–Kutta methods; CHEME 5800 Cornell University}}
+\author{Copyright Jeffrey Varner 2026. All Rights Reserved}
+
+\begin{document}
+\special{pdf:minorversion 7}
+\vntitlepage
+
+\begin{frame}{Objectives for Today}
+  How do we compute a solution one step at a time, and how large can a step be?
+
+  \vspace{0.4em}
+  {\large\textbf{\ink{Today's concepts}}}
+  \vspace{0.2em}
+  \begin{itemize}\setlength{\itemsep}{0.4em}
+    \item \hilite{Derive the explicit Euler update}: integrate the differential
+      equation over one step, and approximate the integral using the
+      right-hand side at the start. Explain how the error of one step differs
+      from the error after many steps.
+    \item \hilite{Find the stability limit of Euler}: compute the factor by
+      which Euler multiplies each mode of a linear model at every step. Find
+      the step size below which a decaying mode keeps decaying.
+    \item \hilite{Build a Runge–Kutta step}: evaluate the right-hand side at
+      several trial states, and step along a weighted average of these
+      evaluations. Relate the number of evaluations per step to the order and
+      cost.
+  \end{itemize}
+  \slidenote{Lecture:}{\href{\lecturelink}{Initial Value Problems and Explicit Methods}}
+  \lecturesource{Introduction and three Learning Objectives.}
+\end{frame}
+
+\begin{frame}{Lecture, Example, and Derivation}
+  \textbf{\ink{Lecture:}}
+  \href{\lecturelink}{Initial Value Problems and Explicit Methods}
+
+  In this lecture, we approximate the solution of an initial value problem on a
+  grid of times with explicit one-step methods. We derive the Euler method,
+  bound its error, and find its stability limit. Then we build Runge–Kutta
+  steps from several evaluations of the right-hand side.
+
+  \vspace{0.8em}
+  \textbf{\ink{Example:}}
+  \href{\examplelink}{Compare explicit methods on gene circuits}
+
+  In this example, we compare Euler and fourth-order Runge–Kutta with a
+  reference solution from the OrdinaryDiffEq package during a pulse of an
+  inducer, a chemical added to the medium. We measure how the error falls as we halve the step, and find the
+  stability limit of Euler for a circuit whose solution oscillates as it
+  settles.
+
+  \vspace{0.8em}
+  \textbf{\ink{Derivation:}}
+  \href{\derivationlink}{Error and stability of explicit Euler}
+
+  This notebook proves the error bounds and the stability limit of explicit
+  Euler that the lecture states.
+  \lecturesource{Introduction and the Examples section.}
+\end{frame}
+
+\begin{frame}{The Initial Value Problem}
+  An \hilite{initial value problem} asks for the state $\mathbf{x}(t)$ from the
+  start time $t_{0}$ to the final time $t_{f}>t_{0}$, given the initial state
+  $\mathbf{x}_{0}$:
+  \[
+    \boxed{\underbrace{\dot{\mathbf{x}}(t)=\mathbf{f}(\mathbf{x}(t),\mathbf{u}(t))}_{\text{differential equation}},\qquad
+    \underbrace{\mathbf{x}(t_{0})=\mathbf{x}_{0}}_{\text{initial condition}}}
+  \]
+  \vspace{-0.4em}
+  \begin{itemize}\setlength{\itemsep}{0.35em}
+    \item $\mathbf{x}(t)\in\mathbb{R}^{n}$ is the state, with $n$ state
+      variables, and $\dot{\mathbf{x}}$ is its time derivative.
+    \item $\mathbf{u}(t)\in\mathbb{R}^{d}$ is the input, with $d$ inputs.
+    \item The \hilite{right-hand side}
+      $\mathbf{f}:\mathbb{R}^{n}\times\mathbb{R}^{d}\rightarrow\mathbb{R}^{n}$
+      gives the rate of change of each state variable.
+  \end{itemize}
+  \lecturesource{Introduction: the initial value problem box, first paragraph and the equation.}
+\end{frame}
+
+\begin{frame}{One Solution, and Our Gene Model}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\ink{One solution}}\par\vspace{0.3em}
+      We assume that there is a constant $L>0$ with:
+      \[
+        \|\mathbf{f}(\mathbf{x},\mathbf{u})-\mathbf{f}(\mathbf{y},\mathbf{u})\|\le L\,\|\mathbf{x}-\mathbf{y}\|
+      \]
+      for any two states $\mathbf{x}$ and $\mathbf{y}$, where $\|\cdot\|$ is
+      the Euclidean length ($l_{2}$-norm).
+
+      \vspace{0.4em}
+      This \hilite{Lipschitz condition} guarantees that the problem has
+      exactly one solution.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \textbf{\ink{Our gene expression model}}\par\vspace{0.3em}
+      For a gene circuit with $g$ genes, the state
+      $\mathbf{x}\in\mathbb{R}^{2g}$ holds the $g$ messenger RNA (mRNA)
+      concentrations, followed by the $g$ protein concentrations.
+
+      \vspace{0.4em}
+      The right-hand side $\mathbf{f}$ comes from the material balances of
+      these species.
+
+      \vspace{0.4em}
+      The input $\mathbf{u}\in\mathbb{R}^{g}$ holds the transcriptional
+      controls $u_{j}\in[0,1]$, which scale the transcription rates.
+    \end{column}
+  \end{columns}
+  \lecturesource{Introduction: the initial value problem box, the Lipschitz paragraph and the example paragraph.}
+\end{frame}
+
+\begin{frame}{Explicit One-Step Methods}
+  We'll split the interval into $N\ge1$ steps of size $\Delta t$, with grid
+  points:
+  \[
+    t_{k}=t_{0}+k\Delta t,\qquad k=0,1,\dots,N,\qquad \Delta t=\frac{t_{f}-t_{0}}{N}
+  \]
+
+  \vspace{0.2em}
+  \begin{itemize}\setlength{\itemsep}{0.5em}
+    \item At each grid point, the \hilite{computed state}
+      $\xh_{k}\in\mathbb{R}^{n}$ approximates the \hilite{exact state}
+      $\mathbf{x}(t_{k})$, starting from $\xh_{0}=\mathbf{x}_{0}$.
+    \item An \hilite{explicit one-step method} computes $\xh_{k+1}$ from
+      $\xh_{k}$ by evaluating the right-hand side one or more times.
+  \end{itemize}
+  \lecturesource{Introduction: the paragraph after the initial value problem box (the grid, the computed and exact states, and the explicit one-step method).}
+\end{frame}
+
+\begin{frame}{Explicit Euler Steps}
+  The \hilite{explicit Euler method} assumes that the rate of change at the
+  start of a step holds for the whole step.
+
+  \vspace{0.4em}
+  \centering
+  \includegraphics[width=\textwidth,height=0.46\paperheight,keepaspectratio]{assets/Fig-Euler-Steps.pdf}
+
+  \vspace{0.3em}
+  \raggedright
+  (a) The local error $\boldsymbol{\ell}_{k+1}$ is the gap between
+  $\mathbf{x}(t_{k+1})$ and the red dot, one Euler step from
+  $\mathbf{x}(t_{k})$. (b) Later steps
+  start from computed states, and the global error $\mathbf{e}_{3}$ is the gap
+  between $\mathbf{x}(t_{3})$ and $\xh_{3}$.
+  \lecturesource{Explicit Euler: the opening paragraph and the Euler steps figure and its caption.
+    Figure: ../figs/Fig-Euler-Steps/Fig-Euler-Steps.pdf (light TikZ build).}
+\end{frame}
+
+\begin{frame}{The Exact Update}
+  We integrate the differential equation from $t_{k}$ to $t_{k+1}$, with $s$
+  the time inside the step:
+  \begin{align*}
+    \int_{t_{k}}^{t_{k+1}}\dot{\mathbf{x}}(s)\,ds &= \int_{t_{k}}^{t_{k+1}}\mathbf{f}(\mathbf{x}(s),\mathbf{u}(s))\,ds
+      && \text{integrate from } t_{k} \text{ to } t_{k+1}\\
+    \mathbf{x}(t_{k+1})-\mathbf{x}(t_{k}) &= \int_{t_{k}}^{t_{k+1}}\mathbf{f}(\mathbf{x}(s),\mathbf{u}(s))\,ds
+      && \text{fundamental theorem of calculus}\\
+    \mathbf{x}(t_{k+1}) &= \mathbf{x}(t_{k})+\underbrace{\int_{t_{k}}^{t_{k+1}}\mathbf{f}(\mathbf{x}(s),\mathbf{u}(s))\,ds}_{\text{approximate this?}}
+      && \text{move } \mathbf{x}(t_{k}) \text{ to the right}
+  \end{align*}
+
+  \vspace{0.3em}
+  The last line is exact. The methods in this lecture differ only in how they
+  approximate the integral.
+  \lecturesource{Explicit Euler: the exact update derivation, from its second line, and the paragraph after it.}
+\end{frame}
+
+\begin{frame}{The Explicit Euler Step}
+  Euler holds the integrand at its value at the start of the step, $t_{k}$. The
+  integral then becomes $\Delta t$ times that value:
+  \begin{align*}
+    \mathbf{x}(t_{k+1}) &\approx \mathbf{x}(t_{k})+\Delta t\,\underbrace{\mathbf{f}(\mathbf{x}(t_{k}),\mathbf{u}(t_{k}))}_{\text{right-hand side at the start}}
+      && \text{hold the integrand at its value at } t_{k}\\
+    \Aboxed{\xh_{k+1} &= \xh_{k}+\Delta t\,\mathbf{f}(\xh_{k},\mathbf{u}(t_{k}))}
+      && \text{use the computed states}
+  \end{align*}
+
+  \vspace{0.3em}
+  Starting from $\xh_{0}=\mathbf{x}_{0}$, the update gives
+  $\xh_{1},\dots,\xh_{N}$ in turn.
+  \lecturesource{Explicit Euler: the explicit Euler step box.}
+\end{frame}
+
+\begin{frame}{Local and Global Error}
+  We measure the accuracy of a method with two errors:
+  \begin{itemize}\setlength{\itemsep}{0.5em}
+    \item The \hilite{local error}
+      $\boldsymbol{\ell}_{k+1}=\mathbf{x}(t_{k+1})-\xh_{k+1}$ is the error that
+      one step would make if it started on the exact solution,
+      $\xh_{k}=\mathbf{x}(t_{k})$.
+    \item The \hilite{global error} $\mathbf{e}_{k}=\mathbf{x}(t_{k})-\xh_{k}$
+      is the error after $k$ steps from $\mathbf{x}_{0}$.
+  \end{itemize}
+
+  \vspace{0.6em}
+  A method has \hilite{order} $p$ when its global error is
+  $O(\Delta t^{p})$.
+  \lecturesource{Error Analysis: the two error definitions and the order.}
+\end{frame}
+
+\begin{frame}{The Error of Explicit Euler}
+  Suppose that the second derivative of the exact solution is continuous
+  within each step, with $\|\ddot{\mathbf{x}}(t)\|\le M$. Then the local and
+  global errors of Euler are bounded by:
+  \[
+    \underbrace{\|\boldsymbol{\ell}_{k+1}\|\le\frac{M}{2}\,\Delta t^{2}}_{\text{local error}},\qquad
+    \underbrace{\|\mathbf{e}_{k}\|\le\frac{M\Delta t}{2L}\left(e^{L(t_{k}-t_{0})}-1\right)}_{\text{global error}}
+  \]
+  \vspace{-0.3em}
+  \begin{itemize}\setlength{\itemsep}{0.4em}
+    \item Euler is first order, with local error $O(\Delta t^{2})$ and global
+      error $O(\Delta t)$. Halving the step roughly halves the global error.
+    \item Both errors use the exact state, which we usually do not know. We
+      estimate the global error with a much more accurate reference solution.
+    \item The bounds do not tell us how to select a step size. A step that is too large can
+      make the computed state oscillate or grow, even when the exact solution
+      decays.
+  \end{itemize}
+  \slidenote{Derivation:}{\href{\derivationlink}{Error and stability of explicit Euler}}
+  \lecturesource{Error Analysis: the error of explicit Euler box and the paragraph after it.}
+\end{frame}
+
+\begin{frame}{Stability: Steady States and Modes}
+  A \hilite{steady state} is a state $\mathbf{x}^{\star}\in\mathbb{R}^{n}$ and a
+  constant input $\mathbf{u}^{\star}\in\mathbb{R}^{d}$ at which every rate is
+  zero, $\mathbf{f}(\mathbf{x}^{\star},\mathbf{u}^{\star})=\mathbf{0}$. A steady
+  state is \hilite{stable} when every solution that starts close enough to it returns
+  to it.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{0.4em}
+    \item With the input held at $\mathbf{u}^{\star}$, a small deviation
+      $\Delta\mathbf{x}(t)=\mathbf{x}(t)-\mathbf{x}^{\star}$ approximately
+      follows $\tfrac{d}{dt}\Delta\mathbf{x}=\mathbf{A}\,\Delta\mathbf{x}$,
+      where $\mathbf{A}\in\mathbb{R}^{n\times n}$ is the Jacobian of
+      $\mathbf{f}$ at the steady state.
+    \item When $\mathbf{A}$ has $n$ linearly independent eigenvectors
+      $\mathbf{v}_{i}$ with eigenvalues $\lambda_{i}$, the deviation is a sum
+      of \hilite{modes}:
+      \[
+        \Delta\mathbf{x}(t)=c_{1}e^{\lambda_{1}t}\mathbf{v}_{1}+c_{2}e^{\lambda_{2}t}\mathbf{v}_{2}+\dots+c_{n}e^{\lambda_{n}t}\mathbf{v}_{n}
+      \]
+    \item The initial deviation sets the coefficients $c_{i}$. A mode decays
+      when its eigenvalue has a negative real part,
+      $\operatorname{Re}\lambda_{i}<0$. The steady state is stable when every
+      mode decays.
+  \end{itemize}
+  \lecturesource{Stability: the steady state, the linear model, and the modes.}
+\end{frame}
+
+\begin{frame}{The Amplification Factor}
+  Consider one mode $y(t)\,\mathbf{v}$, with eigenvalue $\lambda$ and
+  \hilite{amplitude} $y(t)=ce^{\lambda t}$, which follows $\dot{y}=\lambda y$.
+  Over one step, the exact amplitude is multiplied by $e^{\lambda\Delta t}$.
+  Euler, applied to $\dot{y}=\lambda y$, multiplies the computed amplitude
+  $\hat{y}_{k}$ by the
+  \hilite{amplification factor} $1+\Delta t\lambda$:
+  \[
+    \underbrace{y(t_{k+1})=e^{\lambda\Delta t}\,y(t_{k})}_{\text{exact}},\qquad
+    \underbrace{\hat{y}_{k+1}=\hat{y}_{k}+\Delta t\,\lambda\hat{y}_{k}=(1+\Delta t\lambda)\,\hat{y}_{k}}_{\text{Euler}}
+  \]
+
+  \vspace{0.3em}
+  A decaying mode, with $\operatorname{Re}\lambda<0$, keeps decaying under
+  Euler only when $|1+\Delta t\lambda|<1$.
+  \lecturesource{Stability: the stability limit of explicit Euler box, first paragraph and the equation.}
+\end{frame}
+
+\begin{frame}{The Stability Limit of Euler}
+  The condition $|1+\Delta t\lambda|<1$ holds for the steps:
+  \[
+    0<\Delta t<\frac{-2\operatorname{Re}\lambda}{|\lambda|^{2}},\qquad\text{which is }0<\Delta t<\frac{2}{|\lambda|}\text{ for a real eigenvalue}
+  \]
+  When every mode decays, the \hilite{stability limit} of Euler is the smallest
+  of these bounds over all the modes.
+
+  \begin{itemize}\setlength{\itemsep}{0.3em}
+    \item Write a complex eigenvalue as $\lambda=\alpha+i\beta$, with real part
+      $\alpha<0$ and imaginary part $\beta$. The bound is then
+      $2|\alpha|/(\alpha^{2}+\beta^{2})$.
+    \item A mode that oscillates quickly but decays slowly, with $|\beta|$ much
+      larger than $|\alpha|$, needs a step much smaller than $2/|\lambda|$.
+    \item A mode that oscillates without decaying, with $\alpha=0$, grows under
+      Euler at any step size.
+  \end{itemize}
+  \slidenote{Derivation:}{\href{\derivationlink}{Error and stability of explicit Euler}}
+  \lecturesource{Stability: the stability limit of explicit Euler box, and the two paragraphs after it.}
+\end{frame}
+
+\begin{frame}{Runge–Kutta Stages}
+  A \hilite{Runge–Kutta method} evaluates the right-hand side one or more times
+  inside a step, and steps along a weighted average of these evaluations. Each
+  evaluation is called a \hilite{stage}.
+
+  \vspace{0.4em}
+  \centering
+  \includegraphics[width=\textwidth,height=0.42\paperheight,keepaspectratio]{assets/Fig-RungeKutta-Stages.pdf}
+
+  \vspace{0.3em}
+  \raggedright
+  Each red bar is one stage, evaluated at $\xh_{k}$ or at a trial state (open
+  circle). (a) Heun's method averages two stages. (b) The classical
+  fourth-order method (RK4) weights four.
+  \lecturesource{Runge–Kutta Methods: the opening paragraph and the Runge–Kutta stages figure and its caption.
+    Figure: ../figs/Fig-RungeKutta-Stages/Fig-RungeKutta-Stages.pdf (light TikZ build).}
+\end{frame}
+
+\begin{frame}{Explicit Generalized Runge–Kutta Methods}
+  A method with $q$ stages computes the stages
+  $\mathbf{k}_{1},\dots,\mathbf{k}_{q}$ in order. It then
+  steps from $\xh_{k}$ along a weighted average of the stages, with
+  \hilite{weights} $b_{1},\dots,b_{q}$ that add up to one:
+  \[
+    \mathbf{k}_{i}=\mathbf{f}\Big(\underbrace{\xh_{k}+\Delta t\sum_{j=1}^{i-1}a_{ij}\,\mathbf{k}_{j}}_{\text{trial state}},\;\mathbf{u}(\underbrace{t_{k}+c_{i}\Delta t}_{\text{stage time}})\Big),\qquad
+    \xh_{k+1}=\xh_{k}+\Delta t\,\underbrace{\sum_{i=1}^{q}b_{i}\,\mathbf{k}_{i}}_{\text{weighted average}}
+  \]
+  \vspace{-0.8em}
+  \begin{itemize}\setlength{\itemsep}{0.15em}
+    \item The coefficient $a_{ij}$ sets how far the trial state of stage $i$
+      lies from $\xh_{k}$ along the earlier stage $\mathbf{k}_{j}$, as a
+      fraction of the step.
+    \item The number $c_{i}$ sets how far the stage time lies past $t_{k}$:
+      $c_{i}=0$ is the start, $c_{i}=\tfrac12$ is the midpoint, and $c_{i}=1$
+      is the end.
+    \item The method is \hilite{explicit} because the trial state of stage $i$
+      uses only the stages before it.
+  \end{itemize}
+  \slidenote{Reference:}{\href{\hairerlink}{Hairer, N{\o}rsett, and Wanner, Solving Ordinary Differential Equations I, Chapter II}}
+  \lecturesource{Runge–Kutta Methods: the Hairer reference and the explicit generalized Runge–Kutta methods box.}
+\end{frame}
+
+\begin{frame}{Heun's Method}
+  Explicit Euler is the one-stage case, with $q=1$, $c_{1}=0$, and $b_{1}=1$.
+  Heun's method adds a second stage at the end of the step.
+
+  \vspace{0.3em}
+  First, evaluate the right-hand side at the start of the step,
+  $\mathbf{k}_{1}=\mathbf{f}(\xh_{k},\mathbf{u}(t_{k}))$. Then take an Euler
+  step to the trial state $\xh_{\mathrm{trial}}=\xh_{k}+\Delta t\,\mathbf{k}_{1}$,
+  and evaluate the right-hand side there,
+  $\mathbf{k}_{2}=\mathbf{f}(\xh_{\mathrm{trial}},\mathbf{u}(t_{k+1}))$. Step
+  along the average of the two stages:
+  \[
+    \xh_{k+1}=\xh_{k}+\Delta t\,\left(\frac{\mathbf{k}_{1}+\mathbf{k}_{2}}{2}\right)
+  \]
+  \vspace{-0.2em}
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item In the general form, $q=2$, $c_{1}=0$, $a_{21}=c_{2}=1$, and
+      $b_{1}=b_{2}=1/2$.
+    \item Heun's method is second order, and it evaluates the right-hand side
+      twice per step.
+  \end{itemize}
+  \lecturesource{Runge–Kutta Methods: the Euler and Heun sentences, and the Heun's method box.}
+\end{frame}
+
+\begin{frame}{The Classical Fourth-Order Runge–Kutta Step}
+  RK4 evaluates the right-hand side at the start of the step, twice at the
+  midpoint, and at the end:
+  \begin{align*}
+    \mathbf{k}_{1} &= \mathbf{f}(\xh_{k},\mathbf{u}(t_{k})) && \text{start}\\
+    \mathbf{k}_{2} &= \mathbf{f}\left(\xh_{k}+\tfrac{\Delta t}{2}\mathbf{k}_{1},\,\mathbf{u}(t_{k}+\tfrac{\Delta t}{2})\right) && \text{midpoint using } \mathbf{k}_{1}\\
+    \mathbf{k}_{3} &= \mathbf{f}\left(\xh_{k}+\tfrac{\Delta t}{2}\mathbf{k}_{2},\,\mathbf{u}(t_{k}+\tfrac{\Delta t}{2})\right) && \text{midpoint using } \mathbf{k}_{2}\\
+    \mathbf{k}_{4} &= \mathbf{f}(\xh_{k}+\Delta t\,\mathbf{k}_{3},\,\mathbf{u}(t_{k+1})) && \text{end using } \mathbf{k}_{3}
+  \end{align*}
+  The update weights the two midpoint stages more heavily:
+  \[
+    \boxed{\xh_{k+1}=\xh_{k}+\frac{\Delta t}{6}\left(\mathbf{k}_{1}+2\mathbf{k}_{2}+2\mathbf{k}_{3}+\mathbf{k}_{4}\right)}
+  \]
+  In the general form, $q=4$, $(c_{1},c_{2},c_{3},c_{4})=(0,\tfrac12,\tfrac12,1)$,
+  $a_{21}=a_{32}=\tfrac12$, $a_{43}=1$, and
+  $(b_{1},b_{2},b_{3},b_{4})=(\tfrac16,\tfrac13,\tfrac13,\tfrac16)$. Every other
+  $a_{ij}$ is zero.
+  \lecturesource{Runge–Kutta Methods: the RK4 sentence and the classical fourth-order Runge–Kutta step box.}
+\end{frame}
+
+\begin{frame}{Accuracy and Cost of RK4}
+  RK4 is fourth order, with local error $O(\Delta t^{5})$ and global error
+  $O(\Delta t^{4})$.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{0.5em}
+    \item For small steps, halving the step cuts the global error by about a
+      factor of sixteen.
+    \item Each RK4 step costs four evaluations of the right-hand side, compared
+      with one for Euler and two for Heun.
+  \end{itemize}
+  \lecturesource{Runge–Kutta Methods: the RK4 accuracy and cost paragraph.}
+\end{frame}
+
+\begin{frame}{Example: Explicit Methods on Gene Circuits}
+  In this example, we compare Euler and RK4 with a reference solution from the
+  OrdinaryDiffEq package during a pulse of an \hilite{inducer}, a chemical
+  added to the medium that changes the transcriptional controls:
+
+  \vspace{0.2em}
+  \begin{enumerate}\setlength{\itemsep}{0.3em}
+    \item Run Euler and RK4 through an inducer pulse, and compare the protein
+      trajectories with the reference.
+    \item Halve the step after the pulse, where the inducer concentration is
+      constant. Compare the error and the number of rate evaluations of each
+      method.
+    \item Compute the Euler step limit from the eigenvalues of the Jacobian at a
+      steady state, and test it on a circuit whose oscillations decay.
+  \end{enumerate}
+
+  \vspace{0.2em}
+  Tasks 1 and 2 use the memory circuit from Problem Set 6, and Task 3 uses a
+  negative feedback loop.
+  \slidenote{Example:}{\href{\examplelink}{Compare explicit methods on gene circuits}}
+  \lecturesource{Examples section: the example box. Companion example: the introduction and its learning objectives.}
+\end{frame}
+
+\begin{frame}{Lab: The Library Solve, Explicit Euler, and RK4}
+  In the \href{\lablink}{lab}, you will simulate the dynamics of a gene circuit
+  following a pulse of the inducer.
+
+  \vspace{0.6em}
+  You will first use a library solver from the
+  \href{https://docs.sciml.ai/OrdinaryDiffEq/stable/}{OrdinaryDiffEq package},
+  and then your own code for explicit Euler and RK4.
+
+  \vspace{0.6em}
+  Finally, you will halve the step several times and compare how quickly the
+  error of each method falls.
+  \slidenote{Lab:}{\href{\lablink}{The library solve, explicit Euler, and Runge–Kutta 4}}
+  \lecturesource{Lab section.}
+\end{frame}
+
+\begin{frame}{Summary}
+  An explicit one-step method computes the next state from the current state
+  by evaluating the right-hand side one or more times.
+
+  \vspace{0.5em}
+  {\large\textbf{\ink{Key takeaways}}}
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{0.6em}
+    \item \textbf{\ink{Euler uses the rate at the start of each step.}} The
+      local error shrinks with the square of the step, and the global error
+      shrinks with the step.
+    \item \textbf{\ink{Stability limits the step size.}} Euler multiplies the
+      amplitude of each mode by the same factor at every step. A decaying mode
+      keeps decaying only when this factor has magnitude below one.
+    \item \textbf{\ink{Runge–Kutta averages several evaluations.}} RK4 costs
+      four evaluations per step, and its global error falls with the fourth
+      power of the step.
+  \end{itemize}
+
+  \vspace{0.5em}
+  The step size controls both how well a method approximates the solution and
+  whether the method keeps the decay of each mode.
+  \lecturesource{Summary: the opening paragraph, three key takeaways, and the closing sentence.}
+\end{frame}
+
+\end{document}

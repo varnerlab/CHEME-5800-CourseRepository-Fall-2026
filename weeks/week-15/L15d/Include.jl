@@ -39,12 +39,22 @@ if !isdefined(@__MODULE__, :CHEME5800_BOOTSTRAP_LOADED) ||
     include(joinpath(@__DIR__, "..", "..", "..", "Include.jl"))
 end
 
-# `Week15Core` holds this meeting's own source. It is wrapped in a module so that
-# the guard below has a name meaning "this file's contents", and so that a
-# student stub and a reference solution declaring the same module name stay
-# drop-in interchangeable between the notebook and the validation suite.
-if !isdefined(@__MODULE__, :Week15Core)
-    include(joinpath(@__DIR__, "..", "src", "Week15Core.jl"))
+# `L15dEmulator` holds the student functions mydiscretize(...) and myfit(...). The
+# include is deliberately unguarded: students edit `src/Compute.jl` during the
+# lab, and re-running this setup file must reload those edits. Julia 1.12
+# replaces the module silently. Notebook calls stay qualified
+# (`L15dEmulator.mydiscretize(...)`) so they resolve against the replacement module.
+include(joinpath(@__DIR__, "src", "Compute.jl"))
+
+# The supplied reactor simulator, emulator helpers, and figures; loaded once.
+if !isdefined(@__MODULE__, :L15dBioreactor)
+    include(joinpath(@__DIR__, "src", "Bioreactor.jl"))
+end
+if !isdefined(@__MODULE__, :L15dUtility)
+    include(joinpath(@__DIR__, "src", "Utility.jl"))
+end
+if !isdefined(@__MODULE__, :L15dPlots)
+    include(joinpath(@__DIR__, "src", "Visualize.jl"))
 end
 
 
@@ -54,19 +64,25 @@ end
 #
 # Already imported by the root bootstrap above, listed so this block is the
 # whole picture rather than most of it:
-#   VLDataScienceMachineLearningPackage   the course package
+#   VLDataScienceMachineLearningPackage   the course package, with legs, discretize, rollout, and fit_readout!
 #
 # Standard library:
-using LinearAlgebra   # factorizations, norms, and matrix operations
-using Statistics      # mean, std, and friends
-using Test            # @test / @testset for the checks in the notebook
+using LinearAlgebra # norms for the checks
+using Statistics # mean for the errors of the emulator
+using Random # the seeded draw of the feed policies
+using Test # @test for the checks in the notebook
 #
 # Packages:
-using DataFrames      # tabular records held as columns
-using OrdinaryDiffEq  # ODE solvers
-using Plots           # figures
-using PrettyTables    # formatted table output in the notebook
+using Plots # figures and plot themes
+using PrettyTables # the table of the test runs
 #
-# This meeting's own source, included above. The leading dot means "a module
+# The supplied modules are included above. The leading dot means "a module
 # defined here", as opposed to an installed package of the same name:
-using .Week15Core     # from the include in section 2
+using .L15dBioreactor # build_parameters and simulate
+using .L15dUtility # scale_columns, unscale_columns, inputrows, and emulate
+using .L15dPlots # plot_runs and plot_test_runs
+#
+# There is deliberately no `using .L15dEmulator`. Re-running this file replaces
+# that module, and on Julia 1.12 a second `using` of the replacement makes every
+# exported name ambiguous. The notebook calls L15dEmulator.mydiscretize(...) and
+# L15dEmulator.myfit(...) by their qualified names instead.

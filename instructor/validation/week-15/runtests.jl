@@ -14,6 +14,9 @@ get!(ENV, "GKSwstype", "100")
 released("L15a") && include(joinpath(WEEK_ROOT, "L15a", "Include.jl"))
 # a release of L15b alone loads the course environment through the L15b setup -
 released("L15b") && !released("L15a") && include(joinpath(WEEK_ROOT, "L15b", "Include.jl"))
+# a release without L15a or L15b loads it through the first later meeting -
+released("L15c") && !released("L15a") && !released("L15b") && include(joinpath(WEEK_ROOT, "L15c", "Include.jl"))
+released("L15d") && !released("L15a") && !released("L15b") && !released("L15c") && include(joinpath(WEEK_ROOT, "L15d", "Include.jl"))
 
 # the test equation dx/dt = p ⋅ x, in the form f!(dx, x, p, t) -
 function decay!(dx, x, p, t)
@@ -218,7 +221,7 @@ function euler_limit(model, x_steady, t)
     return minimum(-2 .* real.(modes) ./ abs2.(modes))
 end
 
-"""Check that both methods reach their orders after the pulse, and that RK4 errors clear the reference tolerance."""
+"""Check that both methods reach their orders after the pulse at the same costs, and that RK4 errors clear the reference tolerance."""
 function check_order(ws::Module)
     model = nbvar(ws, :model)
     window_start = nbvar(ws, :window_start)
@@ -226,20 +229,24 @@ function check_order(ws::Module)
     @test window_start == nbvar(ws, :pulse_end)
     @test all(model.inputs["I"].times .<= window_start)
     steps = nbvar(ws, :step_sizes)
-    @test all(steps[1:end-1] ./ steps[2:end] .≈ 2)
     runs = nbvar(ws, :window_runs)
-    curves = nbvar(ws, :error_curves)
+    errors = nbvar(ws, :largest_errors)
     reference = nbvar(ws, :window_reference)
-    y = nbvar(ws, :protein_y)
-    @test size(runs) == size(curves) == (length(steps), 2)
+    @test size(steps) == size(runs) == size(errors)
+    @test size(steps, 2) == 2
+    @test size(steps, 1) >= 2 # at least two costs, so that each method has a measured order
+    # within each method, each step is half the one before -
+    for j in axes(steps, 2)
+        @test all(steps[1:end-1, j] ./ steps[2:end, j] .≈ 2)
+    end
     for run in runs
         @test first(run.t) == window_start && last(run.t) ≈ window_start + window_length
         @test run.x[1, :] == nbvar(ws, :x_window)
     end
+    # each entry is the largest Euclidean length of the global error over the run's grid -
     for k in eachindex(runs)
-        @test curves[k] ≈ abs.(runs[k].x[:, y] - reference(runs[k].t; idxs = y).u)
+        @test errors[k] ≈ maximum(norm(reference(t) - runs[k].x[i, :]) for (i, t) in enumerate(runs[k].t))
     end
-    errors = maximum.(curves)
     algorithms = (ExplicitEulerMethod(), RungeKutta4Method())
     theory_orders = (1, 4)
     order_tolerances = (0.15, 0.3)
@@ -247,9 +254,11 @@ function check_order(ws::Module)
         measured = log2.(errors[1:end-1, j] ./ errors[2:end, j])
         @test all(abs.(measured .- theory_orders[j]) .< order_tolerances[j])
         per_step = VLDataScienceMachineLearningPackage.evaluations_per_step(algorithms[j])
-        @test [run.evaluations for run in runs[:, j]] == round.(Int, window_length ./ steps) .* per_step
+        @test [run.evaluations for run in runs[:, j]] == round.(Int, window_length ./ steps[:, j]) .* per_step
     end
-    largest_reference = maximum(reference[y, :])
+    # the two methods run at the same costs -
+    @test [run.evaluations for run in runs[:, 1]] == [run.evaluations for run in runs[:, 2]]
+    largest_reference = maximum(norm.(reference.u))
     relative_reference_margin = 100
     @test minimum(errors[:, 2]) / largest_reference > relative_reference_margin * cell_constant("order-reference", "relative_tolerance")
 end
@@ -748,5 +757,415 @@ end
 @meeting "L15b" begin
     @testset "L15b lab" begin
         Base.invokelatest(check_l15b_lab)
+    end
+end
+
+# -- L15c: the structured state space code of the course package ---------------------------- #
+
+"""The Legendre polynomials P_0, ..., P_(n-1) at z, from the three-term recurrence."""
+function legendre_values(n::Int, z::Float64)
+    P = zeros(n)
+    P[1] = 1.0
+    n > 1 && (P[2] = z)
+    for m in 2:(n - 1)
+        P[m + 1] = ((2m - 1) * z * P[m] - (m - 1) * P[m - 1]) / m
+    end
+    return P
+end
+
+"""The L15c package checks, run in the latest world."""
+function check_l15c_package()
+    # the LegS block: the 1-based entries of the lecture, lower triangular -
+    h = 6
+    (A, B) = legs(h)
+    for i in 1:h, k in 1:h
+        expected = i > k ? -sqrt((2i - 1) * (2k - 1)) : (i == k ? -Float64(i) : 0.0)
+        @test A[i, k] ≈ expected
+    end
+    @test size(B) == (h, 1)
+    @test vec(B) ≈ [sqrt(2i - 1) for i in 1:h]
+    @test diag(A) == -collect(1.0:h) # the eigenvalues -1, ..., -h of a lower triangular matrix
+
+    # several channels: one copy of the block per channel, and nothing between the blocks -
+    d_in = 3
+    (A_multi, B_multi) = legs(h, d_in)
+    @test size(A_multi) == (h * d_in, h * d_in)
+    @test size(B_multi) == (h * d_in, d_in)
+    for j in 1:d_in
+        rows = ((j - 1) * h + 1):(j * h)
+        @test A_multi[rows, rows] == A
+        @test B_multi[rows, j] == vec(B)
+    end
+    @test count(!iszero, A_multi) == d_in * count(!iszero, A)
+    @test count(!iszero, B_multi) == d_in * count(!iszero, B)
+    @test_throws ArgumentError legs(0)
+    @test_throws ArgumentError legs(h, 0)
+
+    # build: the bilinear discretization of the package, a zero readout, and a zero starting state -
+    Δt = 0.5
+    model = build(MyMimoLegSHippoModel, (h = h, d_in = 2, d_out = 3, Δt = Δt))
+    (A2, B2) = legs(h, 2)
+    (Ā, B̄) = discretize(A2, B2; Δt = Δt, method = :bilinear)
+    @test model.Ā ≈ Ā
+    @test model.B̄ ≈ B̄
+    @test model.C == zeros(3, 2h)
+    @test model.x₀ == zeros(2h)
+    # the lecture: the slowest eigenvalue -1 maps to (1 - Δt/2)/(1 + Δt/2) -
+    @test maximum(abs.(eigvals(model.Ā))) ≈ (1 - Δt / 2) / (1 + Δt / 2)
+    @test_throws ArgumentError build(MyMimoLegSHippoModel, (h = 0, d_in = 1, d_out = 1, Δt = 1.0))
+    @test_throws ArgumentError build(MyMimoLegSHippoModel, (h = 2, d_in = 1, d_out = 0, Δt = 1.0))
+    @test_throws ArgumentError build(MyMimoLegSHippoModel, (h = 2, d_in = 1, d_out = 1, Δt = 0.0))
+
+    # rollout: the recursion from the zero state, one row per input row -
+    rng = Random.Xoshiro(15)
+    T = 20
+    U = randn(rng, T, 2)
+    X = rollout(model, U)
+    x = zeros(2h)
+    for k in 1:T
+        x = Ā * x + B̄ * U[k, :]
+        @test X[k, :] ≈ x
+    end
+    @test_throws DimensionMismatch rollout(model, randn(rng, 5, 3))
+
+    # fit_readout!: the ridge solution, stored in the model; δ = 0 is least squares -
+    Y = randn(rng, T, 3)
+    C = fit_readout!(model, X, Y; δ = 0.5)
+    @test C ≈ transpose((transpose(X) * X + 0.5 * I) \ (transpose(X) * Y))
+    @test model.C == C
+    @test fit_readout!(model, X, Y; δ = 0.0) ≈ transpose(X \ Y)
+    @test_throws ArgumentError fit_readout!(model, X, Y; δ = -1.0)
+    @test_throws DimensionMismatch fit_readout!(model, X, Y[:, 1:2])
+
+    # the lecture: the hidden state projects the past input onto Legendre polynomials in warped time -
+    h_fine = 48
+    Δt_fine = 1e-3
+    span = 20.0
+    n = round(Int, span / Δt_fine)
+    signal(s) = sin(3s) + 0.5 * cos(7s) + 0.3 * s
+    fine = build(MyMimoLegSHippoModel, (h = h_fine, d_in = 1, d_out = 1, Δt = Δt_fine))
+    x_now = rollout(fine, reshape([signal(-span + k * Δt_fine) for k in 1:n], n, 1))[end, :]
+    for s in [-0.1, -0.5, -1.0, -2.0]
+        P = legendre_values(h_fine, 2 * exp(s) - 1)
+        reconstruction = sum(x_now[i] * sqrt(2i - 1) * P[i] for i in 1:h_fine)
+        @test abs(reconstruction - signal(s)) < 0.02
+    end
+end
+
+@meeting "L15c" begin
+    @testset "L15c package" begin
+        Base.invokelatest(check_l15c_package)
+    end
+end
+
+# -- Run the L15c example through the same cells a student runs ------------------------------- #
+
+const L15C_ROOT = joinpath(WEEK_ROOT, "L15c")
+const L15C_EXAMPLE = joinpath(L15C_ROOT, "CHEME-5800-L15c-Example-TwoChannelForecast-Fall-2026.ipynb")
+const L15C_LECTURE = joinpath(L15C_ROOT, "CHEME-5800-L15c-Lecture-StructuredStateSpaceModels-Fall-2026.ipynb")
+
+"""
+Run a notebook in a fresh module, cell by cell, as a student runs it. Replace named settings
+before evaluation. Include `extra` right after the cell `extra_after`, as a finished student
+file would be. Render plots on request.
+"""
+function run_notebook(path::String; settings = (;), extra = nothing, extra_after = "include", render = false)
+    workspace = Module(:L15NotebookValidation)
+    Core.eval(workspace, :(include(path::AbstractString) = Base.include(@__MODULE__, path)))
+    for (i, cell) in enumerate(JSON.parsefile(path)["cells"])
+        cell["cell_type"] == "code" || continue
+        source = join(cell["source"])
+        id = cell["id"]
+        if id == "settings"
+            for (name, value) in pairs(settings)
+                pattern = Regex("^$(name) = [^;]*;", "m")
+                @assert occursin(pattern, source) "unknown setting: $(name)"
+                source = replace(source, pattern => "$(name) = $(repr(value));"; count = 1)
+            end
+        end
+        result = Base.include_string(REPL.softscope, workspace, source, joinpath(dirname(path), "validation-cell-$(i).jl"))
+        if extra !== nothing && id == extra_after
+            Base.include(workspace, extra)
+        end
+        if render && endswith(id, "-plot")
+            svg = Base.invokelatest(repr, MIME("image/svg+xml"), result)
+            @test occursin("<svg", svg)
+        end
+    end
+    return workspace
+end
+
+"""Read the value of `name = value;` from the settings cell of a notebook."""
+function notebook_setting(path::String, name::String)
+    cell = only(filter(c -> get(c, "id", "") == "settings", JSON.parsefile(path)["cells"]))
+    found = match(Regex("^$(name) = ([^;]*);", "m"), join(cell["source"]))
+    @assert found !== nothing "no setting $(name)"
+    return eval(Meta.parse(found.captures[1]))
+end
+
+"""The test errors and noise floors of the L15c forecast, one entry per channel."""
+function l15c_errors(ws::Module)
+    U = nbvar(ws, :U)
+    S = nbvar(ws, :S)
+    Y = nbvar(ws, :Y)
+    Ŷ = nbvar(ws, :Ŷ)
+    number_train = nbvar(ws, :number_train)
+    horizon = Core.eval(ws, :horizon)
+    T = size(U, 1)
+    test = (number_train + 1):size(Y, 1)
+    S_target = S[(1 + horizon):T, :]
+    train = 1:number_train
+    return (
+        test = [sum(abs2, Y[test, j] - Ŷ[test, j]) / length(test) for j in 1:size(Y, 2)],
+        floor = [sum(abs2, Y[test, j] - S_target[test, j]) / length(test) for j in 1:size(Y, 2)],
+        train = [sum(abs2, Y[train, j] - Ŷ[train, j]) / length(train) for j in 1:size(Y, 2)],
+        train_floor = [sum(abs2, Y[train, j] - S_target[train, j]) / length(train) for j in 1:size(Y, 2)],
+    )
+end
+
+"""The L15c lecture and example checks, run in the latest world."""
+function check_l15c_example()
+    # the lecture is theory only, and the example ships without outputs -
+    @test all(c -> c["cell_type"] == "markdown", JSON.parsefile(L15C_LECTURE)["cells"])
+    cells = JSON.parsefile(L15C_EXAMPLE)["cells"]
+    for k in 1:length(cells)
+        if cells[k]["cell_type"] == "code"
+            @test isempty(cells[k]["outputs"])
+            @test cells[k]["execution_count"] === nothing
+            @test k > 1 && cells[k-1]["cell_type"] == "markdown"
+        end
+    end
+
+    # the default settings, with every figure rendered: the test error is close to the noise floor -
+    ws = run_notebook(L15C_EXAMPLE; render = true)
+    errors = l15c_errors(ws)
+    @test all(errors.test .<= 1.15 .* errors.floor)
+    # the order sweep falls toward the noise floor, then levels off -
+    sweep_errors = nbvar(ws, :sweep_errors)
+    sweep_orders = notebook_setting(L15C_EXAMPLE, "sweep_orders")
+    @test size(sweep_errors) == (length(sweep_orders), 2)
+    @test all(sweep_errors[end, :] .< sweep_errors[1, :])
+    @test all(sweep_errors[end, :] .<= 1.15 .* errors.floor)
+
+    # Things to Try: a small δ fits the training noise and misses on the test rows -
+    ws_small = run_notebook(L15C_EXAMPLE; settings = (δ = 1e-4,))
+    small = l15c_errors(ws_small)
+    @test all(small.train .< small.train_floor)
+    @test all(small.test .> 2 .* small.floor)
+
+    # Things to Try: a longer horizon still reaches the noise floor -
+    for horizon in [10, 20]
+        far = l15c_errors(run_notebook(L15C_EXAMPLE; settings = (horizon = horizon,)))
+        @test all(far.test .<= 1.15 .* far.floor)
+    end
+
+    # every setting changed, from the defaults -
+    changed = (
+        number_of_samples = 600,
+        Δt = 1 / 100,
+        frequencies = [2.0, 5.0], # the example draws two channels
+        phases = [0.3, π / 2],
+        noise_σ = 0.2,
+        legs_order = 16,
+        δ = 0.1,
+        horizon = 3,
+        train_fraction = 0.6,
+        sweep_orders = [4, 8],
+    )
+    ws_changed = run_notebook(L15C_EXAMPLE; settings = changed, render = true)
+    @test size(nbvar(ws_changed, :Ŷ)) == (changed.number_of_samples - changed.horizon, length(changed.frequencies))
+    @test size(nbvar(ws_changed, :sweep_errors)) == (length(changed.sweep_orders), length(changed.frequencies))
+end
+
+@meeting "L15c" begin
+    @testset "L15c example" begin
+        Base.invokelatest(check_l15c_example)
+    end
+end
+
+# -- L15d: the student functions and the lab --------------------------------------------------- #
+
+const L15D_ROOT = joinpath(WEEK_ROOT, "L15d")
+const L15D_SOLUTION = joinpath(L15D_ROOT, "src", "Compute-solution.jl")
+const L15D_STARTER = joinpath(L15D_ROOT, "src", "Compute.jl")
+const L15D_LAB = joinpath(L15D_ROOT, "CHEME-5800-L15d-Lab-BioreactorEmulator-Fall-2026.ipynb")
+
+# code that only the solution may hold: each marker sits on an answer line -
+const L15D_ANSWER_MARKERS = ["Matrix{Float64}(I, n, n)", "left \\ right", "G \\ R", "transpose(X) * X", "transpose(X) * Y",
+    "return (Ā, B̄)", "Matrix(transpose(Cᵀ))"]
+
+"""Include a lab source file into a fresh module, and return that module's `L15dEmulator`."""
+function load_l15d(path::String)::Module
+    workspace = Module(:L15dLabValidation)
+    Base.include(workspace, path)
+    return Base.invokelatest(getproperty, workspace, :L15dEmulator)
+end
+
+"""The L15d student-function checks, run in the latest world."""
+function check_l15d_functions(sol::Module, starter::Module)
+    @test sort(names(sol)) == sort([:L15dEmulator, :mydiscretize, :myfit])
+    @test sort(names(starter)) == sort(names(sol))
+
+    # the solution matches the package at several steps and sizes -
+    rng = Random.Xoshiro(1515)
+    (A, B) = legs(5, 2)
+    for Δt in [0.01, 1.0, 7.0]
+        (Ā, B̄) = sol.mydiscretize(A, B, Δt)
+        (package_Ā, package_B̄) = discretize(A, B; Δt = Δt, method = :bilinear)
+        @test Ā ≈ package_Ā
+        @test B̄ ≈ package_B̄
+    end
+    @test_throws ArgumentError sol.mydiscretize(randn(rng, 3, 4), randn(rng, 3, 1), 1.0)
+    @test_throws ArgumentError sol.mydiscretize(A, randn(rng, 3, 1), 1.0)
+    @test_throws ArgumentError sol.mydiscretize(A, B, 0.0)
+    @test_throws ArgumentError sol.mydiscretize(A, B, NaN)
+    @test_throws ErrorException starter.mydiscretize(A, B, 1.0)
+
+    X = randn(rng, 30, 10)
+    Y = randn(rng, 30, 4)
+    for δ in [0.0, 1e-4, 2.0]
+        @test sol.myfit(X, Y, δ) ≈ transpose((transpose(X) * X + δ * I) \ (transpose(X) * Y))
+    end
+    @test size(sol.myfit(X, Y, 1.0)) == (4, 10)
+    @test_throws ArgumentError sol.myfit(X, Y[1:5, :], 1.0)
+    @test_throws ArgumentError sol.myfit(X, Y, -1.0)
+    @test_throws ErrorException starter.myfit(X, Y, 1.0)
+
+    # the starter is the solution without its answer lines -
+    starter_text = read(L15D_STARTER, String)
+    solution_text = read(L15D_SOLUTION, String)
+    starter_lines = filter(line -> !startswith(line, "error("), nonblank_lines(starter_text))
+    solution_lines = nonblank_lines(solution_text)
+    @test is_subsequence(filter(line -> !startswith(line, "# TODO") && !startswith(line, "# Hint"), starter_lines), solution_lines)
+    starter_code = code_lines_outside_docstrings(starter_text)
+    solution_code = code_lines_outside_docstrings(solution_text)
+    for marker in L15D_ANSWER_MARKERS
+        @test any(line -> occursin(marker, line), solution_code)
+        @test !any(line -> occursin(marker, line), starter_code)
+    end
+    @test count(line -> startswith(line, "# TODO"), starter_lines) == 8
+    @test count(line -> startswith(line, "# Hint"), starter_lines) == 8
+end
+
+@meeting "L15d" begin
+    @testset "L15d mydiscretize and myfit" begin
+        Base.invokelatest(check_l15d_functions, load_l15d(L15D_SOLUTION), load_l15d(L15D_STARTER))
+    end
+end
+
+"""The mean squared error of the scaled states of each test run, and the relative titer error."""
+function l15d_scores(ws::Module)
+    runs = nbvar(ws, :runs)
+    test = nbvar(ws, :test)
+    emulated = nbvar(ws, :emulated)
+    x_scaled = nbvar(ws, :x_scaled)
+    lower = nbvar(ws, :lower)
+    upper = nbvar(ws, :upper)
+    titer = 5
+    scale = nbvar(ws, :scale_columns) # the supplied scaling of the lab
+    scaled = [sum(abs2, Base.invokelatest(scale, emulated[i], lower, upper) - x_scaled[i]) / length(x_scaled[i]) for i in test]
+    titers = [abs(emulated[i][end, titer] - runs[i].x[end, titer]) / runs[i].x[end, titer] for i in test]
+    return (scaled = scaled, titers = titers)
+end
+
+"""The L15d lab checks, run in the latest world."""
+function check_l15d_lab()
+    # the lab ships without outputs, and a markdown cell leads every code cell -
+    cells = JSON.parsefile(L15D_LAB)["cells"]
+    for k in 1:length(cells)
+        if cells[k]["cell_type"] == "code"
+            @test isempty(cells[k]["outputs"])
+            @test cells[k]["execution_count"] === nothing
+            @test k > 1 && cells[k-1]["cell_type"] == "markdown"
+        end
+    end
+
+    # the starter stops at the first student function -
+    failure = nothing
+    try
+        run_notebook(L15D_LAB)
+    catch e
+        failure = e
+    end
+    @test failure !== nothing
+    @test occursin("mydiscretize", sprint(showerror, failure))
+
+    # the default settings, with every figure rendered -
+    ws = run_notebook(L15D_LAB; extra = L15D_SOLUTION, render = true)
+    number_of_runs = notebook_setting(L15D_LAB, "number_of_runs")
+    number_train = notebook_setting(L15D_LAB, "number_train")
+    runs = nbvar(ws, :runs)
+    train = nbvar(ws, :train)
+    test = nbvar(ws, :test)
+    @test length(runs) == number_of_runs
+    @test sort(vcat(train, test)) == collect(1:number_of_runs)
+    @test length(train) == number_train
+    # every policy lies in its range, and the pump switches at the policy thresholds -
+    policies = nbvar(ws, :policies)
+    ranges = [notebook_setting(L15D_LAB, "F_max_range"), notebook_setting(L15D_LAB, "Glc_min_range"), notebook_setting(L15D_LAB, "Glc_max_range")]
+    for j in 1:3
+        @test all(ranges[j][1] .<= policies[:, j] .<= ranges[j][2])
+    end
+    @test all(0.0 .<= vcat([r.pump for r in runs]...) .<= 1.0)
+    @test any(r -> sum(r.pump) > 0, runs)
+    for i in 1:number_of_runs
+        first_on = findfirst(f -> f > 0, runs[i].pump) # the first step during which the pump ran
+        if first_on !== nothing
+            @test maximum(runs[i].x[first_on:end, 3]) <= policies[i, 3] + 1e-4 # the pump stops at Glc_max
+        end
+    end
+    # the emulator follows the held-out runs -
+    scores = l15d_scores(ws)
+    @test maximum(scores.titers) < 0.05
+    @test maximum(scores.scaled) < 1e-3
+
+    # Things to Try: a large δ, and fewer training runs, down to one -
+    ws_big = run_notebook(L15D_LAB; settings = (δ = 1.0,), extra = L15D_SOLUTION)
+    @test sum(l15d_scores(ws_big).scaled) > sum(scores.scaled)
+    for n in [10, 1]
+        ws_few = run_notebook(L15D_LAB; settings = (number_train = n,), extra = L15D_SOLUTION, render = true)
+        @test length(nbvar(ws_few, :train)) == n
+    end
+
+    # every setting changed, from the defaults -
+    changed = (
+        number_of_runs = 12,
+        number_train = 8,
+        t_final = 120.0,
+        Δt = 0.5,
+        x₀ = [8.0, 0.4, 20.0, 6.0, 0.0, 1.0, 0.5],
+        F_max_range = (0.05, 0.3),
+        Glc_min_range = (2.0, 6.0),
+        Glc_max_range = (12.0, 18.0),
+        legs_order = 4,
+        δ = 1e-3,
+    )
+    ws_changed = run_notebook(L15D_LAB; settings = changed, extra = L15D_SOLUTION, render = true)
+    runs_changed = nbvar(ws_changed, :runs)
+    @test length(runs_changed) == changed.number_of_runs
+    @test size(runs_changed[1].x) == (round(Int, changed.t_final / changed.Δt) + 1, length(changed.x₀))
+    @test runs_changed[1].x[1, :] == changed.x₀
+    @test size(nbvar(ws_changed, :model).Ā, 1) == changed.legs_order * size(nbvar(ws_changed, :model).B̄, 2)
+    @test length(nbvar(ws_changed, :test)) == changed.number_of_runs - changed.number_train
+
+    # glucose that starts below Glc_min starts the pump at time zero (codex finding 6) -
+    low = run_notebook(L15D_LAB; settings = (x₀ = [10.0, 0.3, 0.5, 8.0, 0.0, 0.0, 0.0], number_of_runs = 4, number_train = 2, t_final = 24.0),
+        extra = L15D_SOLUTION)
+    @test all(r -> r.pump[1] > 0, nbvar(low, :runs))
+
+    # a save step that does not divide the run stops with a message -
+    failure = nothing
+    try
+        run_notebook(L15D_LAB; settings = (Δt = 5.0,), extra = L15D_SOLUTION)
+    catch e
+        failure = e
+    end
+    @test failure !== nothing
+    @test occursin("whole number", sprint(showerror, failure))
+end
+
+@meeting "L15d" begin
+    @testset "L15d lab" begin
+        Base.invokelatest(check_l15d_lab)
     end
 end

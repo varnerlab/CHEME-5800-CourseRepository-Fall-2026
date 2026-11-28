@@ -16,6 +16,9 @@
 % curves at t_3 stay wide enough to show both gray curves; the solution curves
 % of the model in (a) bunch together.
 %
+% A legend in each panel names the blue exact solution and the red Euler
+% approximation.
+%
 % Layout: every panel in this figure and in Fig-RungeKutta-Stages has the same
 % axis box, 7.94 cm wide and 5.18 cm tall, with its lower-left corner on the
 % baseline. Panel (a) uses the scale and the step of both panels of
@@ -92,9 +95,15 @@
   \fill[reddot] (0.9, 0.92) circle (2.4pt);
   \node[bluelab, anchor=north west] at (0.015, 0.19) {$\vx(t_k)$};
   \node[bluelab, anchor=north west] at (0.925, 0.655) {$\vx(t_{k+1})$};
-  \node[redlab, anchor=south] at (0.9, 0.94) {Euler step};
+  \node[redlab, anchor=south west] at (0.92, 0.935) {Euler step};
   \draw[brace] (0.935, 0.905) -- (0.935, 0.705);
   \node[lab, anchor=west] at (0.975, 0.805) {$\boldsymbol{\ell}_{k+1}$};
+  % the legend, in the open upper-left corner
+  \draw[exact] (-0.11, 0.99) -- (0.01, 0.99);
+  \node[lab, anchor=west] at (0.025, 0.99) {exact solution};
+  \draw[eulerpath] (-0.11, 0.93) -- (0.01, 0.93);
+  \fill[reddot] (-0.05, 0.93) circle (2.4pt);
+  \node[lab, anchor=west] at (0.025, 0.93) {Euler approximation};
 \end{scope}
 
 % ------------------------------------------------------------ (b) several steps
@@ -128,6 +137,12 @@
   \node[bluelab, anchor=south east] at (3.56, 0.664) {$\vx(t_3)$};
   \draw[brace] (3.69, 0.6505) -- (3.69, 0.4365);
   \node[lab, anchor=west] at (3.78, 0.5435) {$\mathbf{e}_3$};
+  % the legend, in the open upper-left corner
+  \draw[exact] (-0.32, 0.75) -- (0.07, 0.75);
+  \node[lab, anchor=west] at (0.118, 0.75) {exact solution};
+  \draw[eulerpath] (-0.32, 0.6994) -- (0.07, 0.6994);
+  \fill[reddot] (-0.125, 0.6994) circle (2.4pt);
+  \node[lab, anchor=west] at (0.118, 0.6994) {Euler approximation};
 \end{scope}
 
 \end{tikzpicture}

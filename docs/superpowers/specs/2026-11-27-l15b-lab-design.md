@@ -82,7 +82,7 @@ cells.)
 
 **Layout and checks.** The lab follows the house lab layout and the L6d reload pattern:
 qualified `L15bMethods.` calls, figures in `src/Visualize.jl`, and the solution in
-`src/solution/`. One settings cell holds every input. Check cells compare against the package and
+`src/Compute-solution.jl`. One settings cell holds every input. Check cells compare against the package and
 the student's own runs, never against pinned counts. The lab ships without outputs.
 
 ## Calls I made (for Jeff to check)

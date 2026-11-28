@@ -1818,3 +1818,67 @@ function build(model::Type{MyGeneNetworkModel}, path::String)::MyGeneNetworkMode
     return network
 end
 # -- GENE NETWORK METHODS ABOVE HERE --------------------------------------------------------------------------------- #
+
+# -- STRUCTURED STATE SPACE MODEL METHODS BELOW HERE (week 15, L15c) ------------------------------ #
+"""
+    build(modeltype::Type{MyMimoLegSHippoModel}, data::NamedTuple) -> MyMimoLegSHippoModel
+
+Build a structured state space model with one HiPPO-LegS filter per input channel. The function
+builds the block-diagonal continuous matrices with [`legs`](@ref), and discretizes them with the
+bilinear discretization of [`discretize`](@ref). The readout `C` and the starting hidden state `x₀`
+start at zero.
+
+### Arguments
+- `modeltype::Type{MyMimoLegSHippoModel}`: the type of model to build.
+- `data::NamedTuple`: the settings, with the fields
+    - `h::Int64`: the LegS order of each input channel (at least one).
+    - `d_in::Int64`: the number of input channels (at least one).
+    - `d_out::Int64`: the number of output channels (at least one).
+    - `Δt::Float64`: the time step of the discretization (positive).
+
+### Returns
+A `MyMimoLegSHippoModel` with `A`, `B`, `Ā`, and `B̄` set, and a zero readout `C` and starting state `x₀`.
+
+### Example
+```julia
+model = build(MyMimoLegSHippoModel, (h = 64, d_in = 2, d_out = 2, Δt = 1.0));
+```
+"""
+function build(modeltype::Type{MyMimoLegSHippoModel}, data::NamedTuple)::MyMimoLegSHippoModel
+
+    # initialize -
+    h = data.h; # LegS order of each input channel
+    d_in = data.d_in; # number of input channels
+    d_out = data.d_out; # number of output channels
+    Δt = float(data.Δt); # time step of the discretization
+    H = h * d_in; # number of entries of the hidden state
+
+    # check the settings -
+    if (h < 1) || (d_in < 1) || (d_out < 1) # every size must be at least one
+        throw(ArgumentError("h, d_in, and d_out must each be at least 1"));
+    end
+    if Δt <= 0.0 # the step must be positive
+        throw(ArgumentError("Δt must be positive"));
+    end
+
+    # the continuous matrices, and their bilinear discretization -
+    (A, B) = legs(h, d_in); # one LegS block per input channel (StructuredStateSpace.jl)
+    (Ā, B̄) = discretize(A, B; Δt = Δt, method = :bilinear); # the bilinear discretization (GeneNetworks.jl)
+
+    # build and fill the model -
+    model = MyMimoLegSHippoModel(); # an empty model
+    model.h = h; # LegS order of each input channel
+    model.d_in = d_in; # number of input channels
+    model.d_out = d_out; # number of output channels
+    model.Δt = Δt; # time step
+    model.A = A; # continuous state matrix
+    model.B = B; # continuous input matrix
+    model.Ā = Ā; # discrete state matrix
+    model.B̄ = B̄; # discrete input matrix
+    model.C = zeros(d_out, H); # readout, set later by fit_readout!
+    model.x₀ = zeros(H); # hidden state before the first step, zero
+
+    # return the populated model -
+    return model
+end
+# -- STRUCTURED STATE SPACE MODEL METHODS ABOVE HERE ---------------------------------------------- #

@@ -3,21 +3,30 @@ week = 15
 version = "1.0-prototype"
 status = "prototype"
 cadence = "meeting"
-title = "Numerical solution of initial value problems"
+title = "Numerical solution of initial value problems, and structured state space models"
 languages = ["Julia"]
 entry_notebooks = [
   "L15a/CHEME-5800-L15a-Lecture-InitialValueProblems-Fall-2026.ipynb",
   "L15b/CHEME-5800-L15b-Lab-ExplicitMethods-Fall-2026.ipynb",
-  "L15c/CHEME-5800-L15c-Lecture-StateUpdatesAnd5820Bridge-Fall-2026.ipynb",
-  "L15d/CHEME-5800-L15d-Lab-MixedSugarFermentation-Fall-2026.ipynb",
+  "L15c/CHEME-5800-L15c-Lecture-StructuredStateSpaceModels-Fall-2026.ipynb",
+  "L15d/CHEME-5800-L15d-Lab-BioreactorEmulator-Fall-2026.ipynb",
 ]
-supporting_notebooks = ["L15a/CHEME-5800-L15a-Example-ExplicitMethods-Fall-2026.ipynb"]
+supporting_notebooks = [
+  "L15a/CHEME-5800-L15a-Example-ExplicitMethods-Fall-2026.ipynb",
+  "L15a/CHEME-5800-L15a-Advanced-Derivation-EulerErrorAndStability-Fall-2026.ipynb",
+  "L15c/CHEME-5800-L15c-Example-TwoChannelForecast-Fall-2026.ipynb",
+]
 datasets = [
   "L15a/figs/Fig-Euler-Steps/Fig-Euler-Steps.svg",
   "L15a/figs/Fig-RungeKutta-Stages/Fig-RungeKutta-Stages.svg",
+  "L15a/figs/Fig-Memory-Circuit/Fig-Memory-Circuit.svg",
+  "L15a/figs/Fig-Negative-Feedback-Loop/Fig-Negative-Feedback-Loop.svg",
   "L15a/config/memory.toml",
   "L15a/config/negative-feedback-loop.toml",
   "L15b/config/memory.toml",
+  "L15c/figs/Fig-LegS-Model/Fig-LegS-Model.svg",
+  "L15a/slides/CHEME-5800-L15a-Slides-Fall-2026.pdf",
+  "L15c/slides/CHEME-5800-L15c-Slides-Fall-2026.pdf",
 ]
 student_paths = ["README.md", "L15a"]
 instructor_only_paths = ["../../instructor/validation/week-15"]

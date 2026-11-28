@@ -1,0 +1,42 @@
+% L15a example figure: the wiring of the negative feedback loop.
+%
+% Drawn in the style of the L14a motif figure (Shoval and Alon, "SnapShot: Network
+% Motifs", Cell 143 (2010), doi:10.1016/j.cell.2010.09.050). Each circle is a gene and its
+% protein. A blue arrow is activation, and a red line with a flat end is repression. The
+% inducer I is a small molecule in the medium, so it has no circle.
+%   protein X activates gene Y
+%   protein Y represses gene X
+%   the inducer I activates protein Y (Y binds the promoter of X only with I bound)
+% The wiring follows config/negative-feedback-loop.toml.
+%
+% The notebook SVG carries a dark palette added by theme_svg.py; keep new colors in that
+% script's mapping when changing the palette here.
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage[no-math]{fontspec}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{\setsansfont{TeX Gyre Heros}}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta, positioning}
+
+\definecolor{vnink}{HTML}{202124}
+\definecolor{gdblue}{HTML}{0091FF}
+\definecolor{evred}{HTML}{D93025}
+\definecolor{waband}{HTML}{EEF0F2}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\sffamily\large,
+  gene/.style={circle, draw=vnink, fill=waband, line width=0.8pt, minimum size=1.1cm,
+    font=\sffamily\Large\bfseries, text=vnink},
+  input/.style={font=\sffamily\large, text=vnink, inner sep=2pt},
+  activates/.style={draw=gdblue, line width=1.4pt, -{Stealth[length=3.2mm, width=2.6mm]}},
+  represses/.style={draw=evred, line width=1.4pt, -{Bar[width=3.4mm, line width=1.6pt]}},
+]
+\node[gene] (x) at (0, 0) {X};
+\node[gene] (y) at (2.6, 0) {Y};
+\node[input] (i) at (5.3, 0) {Inducer I};
+
+\draw[activates] (x.20) to[out=30, in=150] (y.160);
+\draw[represses] (y.200) to[out=210, in=330] (x.340);
+\draw[activates] (i) -- (y);
+\end{tikzpicture}
+\end{document}
