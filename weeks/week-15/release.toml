@@ -1,7 +1,7 @@
 schema_version = 2
 week = 15
-version = "1.0-prototype"
-status = "prototype"
+version = "1.0"
+status = "ready"
 cadence = "meeting"
 title = "Numerical solution of initial value problems, and structured state space models"
 languages = ["Julia"]

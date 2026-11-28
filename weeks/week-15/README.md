@@ -1,7 +1,7 @@
 # Week 15 — Numerical solution of initial value problems, and structured state space models
 
 Week 15 opens with initial value problems and explicit methods. The lecture
-derives Euler and Runge–Kutta updates. The worked example compares both methods
+derives the explicit Euler update and introduces Runge–Kutta methods. The worked example compares both methods
 with a library solver on gene circuits and tests the Euler step limit.
 
 The second half of the week builds structured state space models. The L15c lecture
