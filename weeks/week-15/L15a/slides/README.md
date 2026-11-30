@@ -2,9 +2,9 @@
 
 [PDF deck](CHEME-5800-L15a-Slides-Fall-2026.pdf) · [Editable LaTeX source](CHEME-5800-L15a-Slides-Fall-2026.tex)
 
-The 22-slide deck follows the [Initial Value Problems and Explicit Methods lecture](../CHEME-5800-L15a-Lecture-InitialValueProblems-Fall-2026.ipynb) in its order. It opens with the initial value problem, the Lipschitz condition, the gene expression model, and the grid of an explicit one-step method. It then derives the explicit Euler step, with the Euler steps figure, and states its error bounds. It finds the stability limit of Euler from the amplification factor of each mode. It closes with the general explicit Runge–Kutta method, Heun's method and RK4, with the Runge–Kutta stages figure, the example, the lab, and the Summary. Like the lecture, the deck states the error bounds and the stability limit without proof, and links the [derivation notebook](../CHEME-5800-L15a-Advanced-Derivation-EulerErrorAndStability-Fall-2026.ipynb) that proves them.
+The 23-slide deck follows the [Initial Value Problems and Explicit Methods lecture](../CHEME-5800-L15a-Lecture-InitialValueProblems-Fall-2026.ipynb) in its order. It opens with the initial value problem, the Lipschitz condition, the gene expression model, and the grid of an explicit one-step method. It then derives the explicit Euler step, with the Euler steps figure, and states its error bounds. It defines the magnitude of a complex number and finds the stability limit of Euler from the amplification factor of each mode. It closes with the general explicit Runge–Kutta method, Heun's method and RK4, with the Runge–Kutta stages figure, the example, the lab, and the Summary. Like the lecture, the deck states the error bounds and the stability limit without proof, and links the [derivation notebook](../CHEME-5800-L15a-Advanced-Derivation-EulerErrorAndStability-Fall-2026.ipynb) that proves them.
 
-**Review status:** Rebuilt on November 28, 2026, at about 16:00, to match the lecture after its afternoon rewrite. That rewrite moved the error and stability derivations to the derivation notebook, replaced "slope" with "evaluation of the right-hand side" or "stage", rewrote the explicit Runge–Kutta box, and cut the RK4 amplification factor paragraph. The figures in `assets/` were recopied from the rebuilt figure folders. The deck has no overfull or underfull boxes. It has not yet been reviewed by the instructor.
+**Review status:** Rebuilt on November 28, 2026, at about 16:00, to match the lecture after its afternoon rewrite. That rewrite moved the error and stability derivations to the derivation notebook, replaced "slope" with "evaluation of the right-hand side" or "stage", rewrote the explicit Runge–Kutta box, and cut the RK4 amplification factor paragraph. The figures in `assets/` were recopied from the rebuilt figure folders. The deck has no overfull or underfull boxes. It has not yet been reviewed by the instructor. On November 30, 2026, a slide defining the magnitude of a complex number was added after the amplification factor slide, following the lecture.
 
 The style files and Cornell seal are copied unchanged from L14a (identical to L13a, which matches the approved L6a deck). The deck keeps their 16:9 format, typography, palette, title page, and footer. Text and equations are editable in the LaTeX source.
 
@@ -37,19 +37,20 @@ Requirements: XeLaTeX and `latexmk`. The style uses Helvetica Neue when availabl
 | 11 | The error bounds of Euler, first order, error estimates in practice, and why the bounds do not select a step |
 | 12 | Stability: the steady state, the linear model, and the modes |
 | 13 | The amplitude of a mode and the amplification factor of Euler |
-| 14 | The stability limit of Euler, and complex and purely oscillating eigenvalues |
-| 15 | Runge–Kutta stages (figure) |
-| 16 | The explicit generalized Runge–Kutta method |
-| 17 | Heun's method |
-| 18 | The classical fourth-order Runge–Kutta step |
-| 19 | The accuracy and cost of RK4 |
-| 20 | Example: explicit methods on gene circuits |
-| 21 | Lab: the library solve, explicit Euler, and RK4 |
-| 22 | Summary: three key takeaways |
+| 14 | The magnitude of a complex number, and why a decaying mode needs a factor of magnitude below one |
+| 15 | The stability limit of Euler, and complex and purely oscillating eigenvalues |
+| 16 | Runge–Kutta stages (figure) |
+| 17 | The explicit generalized Runge–Kutta method |
+| 18 | Heun's method |
+| 19 | The classical fourth-order Runge–Kutta step |
+| 20 | The accuracy and cost of RK4 |
+| 21 | Example: explicit methods on gene circuits |
+| 22 | Lab: the library solve, explicit Euler, and RK4 |
+| 23 | Summary: three key takeaways |
 
 ## Sources and scope
 
-Notebook-section mappings appear in Beamer source notes, omitted from the projected PDF. Notebook hyperlinks point to their repository locations on the main branch. Slide 16 links the Hairer, Nørsett, and Wanner reference, slides 3, 11, and 14 link the derivation notebook, and slide 21 links the lab.
+Notebook-section mappings appear in Beamer source notes, omitted from the projected PDF. Notebook hyperlinks point to their repository locations on the main branch. Slide 17 links the Hairer, Nørsett, and Wanner reference, slides 3, 11, and 15 link the derivation notebook, and slide 22 links the lab.
 
 The deck uses the lecture's notation: the state **x** with n state variables, the input **u** with d inputs, the right-hand side **f**, the Lipschitz constant L, the step Δt and grid points t_k, the exact state **x**(t_k) and the computed state with a hat, the local error **ℓ** and the global error **e**, the bound M, the steady state, the Jacobian **A**, the deviation Δ**x**, the modes, their coefficients c_i, and their amplitude y, the stages **k**_i, and the coefficients a_ij, c_i, and b_i. As in the lecture, c_i names both the mode coefficients and the stage times. The exact-update derivation starts from its second line. The objectives are shortened from the lecture's to fit the slide format; they make the same claims. On the explicit Runge–Kutta slide, the two equations share one line, and the index range i = 1, …, q is left to the lead sentence. The two figures are the lecture's figures.
 
@@ -57,6 +58,6 @@ Source notebook snapshots (SHA-256):
 
 | Notebook | SHA-256 |
 |---|---|
-| CHEME-5800-L15a-Lecture-InitialValueProblems-Fall-2026.ipynb | `7b7a17cda26075146677d7056155398d4acfa2f4bcffa90cc0fcf3fd8294048a` |
-| CHEME-5800-L15a-Example-ExplicitMethods-Fall-2026.ipynb | `98f2122fbdb27dc02108d4e4ca3938774f91b419fad041bffb0cd98b9224ae69` |
-| CHEME-5800-L15a-Advanced-Derivation-EulerErrorAndStability-Fall-2026.ipynb | `d0c05c46c92ba7fd316200677fef677bdab64355211eed73dcab83a7a8b0524c` |
+| CHEME-5800-L15a-Lecture-InitialValueProblems-Fall-2026.ipynb | `a90e5723fdccebe6e1068c70e337d2023b7aaddab721f675105576247d2aaad9` |
+| CHEME-5800-L15a-Example-ExplicitMethods-Fall-2026.ipynb | `4b2101f301a416324848cbf51ee5e2a134359933cdb5e0f1a37816d9e3d014a2` |
+| CHEME-5800-L15a-Advanced-Derivation-EulerErrorAndStability-Fall-2026.ipynb | `24fa34c0ddd132e28e6a18474f62c28083c63fba670984d1250a3175d2e3707a` |

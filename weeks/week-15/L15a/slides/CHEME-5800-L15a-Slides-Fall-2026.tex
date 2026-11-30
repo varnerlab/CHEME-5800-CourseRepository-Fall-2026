@@ -290,13 +290,33 @@
   \]
 
   \vspace{0.3em}
-  A decaying mode, with $\operatorname{Re}\lambda<0$, keeps decaying under
-  Euler only when $|1+\Delta t\lambda|<1$.
-  \lecturesource{Stability: the stability limit of explicit Euler box, first paragraph and the equation.}
+  After $k$ steps, Euler has multiplied the computed amplitude by
+  $(1+\Delta t\lambda)^{k}$.
+  \lecturesource{Stability: the stability limit of explicit Euler box, first paragraph and the equation, and the first sentence after the magnitude paragraph.}
+\end{frame}
+
+\begin{frame}{The Magnitude of the Amplification Factor}
+  When $\lambda$ is complex, so is the amplification factor. A complex number
+  $z=a+ib$ has \hilite{magnitude}
+  \[
+    |z|=\sqrt{a^{2}+b^{2}},
+  \]
+  its distance from zero in the complex plane. For a real number, the magnitude
+  is the absolute value.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{0.4em}
+    \item After $k$ steps, the factor $(1+\Delta t\lambda)^{k}$ has magnitude
+      $|1+\Delta t\lambda|^{k}$.
+    \item A decaying mode, with $\operatorname{Re}\lambda<0$, keeps decaying
+      under Euler only when $|1+\Delta t\lambda|<1$.
+  \end{itemize}
+  \lecturesource{Stability: the stability limit of explicit Euler box, the magnitude paragraph and the paragraph after it.}
 \end{frame}
 
 \begin{frame}{The Stability Limit of Euler}
-  The condition $|1+\Delta t\lambda|<1$ holds for the steps:
+  Squaring the magnitude and solving $|1+\Delta t\lambda|<1$ for $\Delta t$
+  gives the steps:
   \[
     0<\Delta t<\frac{-2\operatorname{Re}\lambda}{|\lambda|^{2}},\qquad\text{which is }0<\Delta t<\frac{2}{|\lambda|}\text{ for a real eigenvalue}
   \]
