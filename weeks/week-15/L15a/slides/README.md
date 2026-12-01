@@ -58,6 +58,6 @@ Source notebook snapshots (SHA-256):
 
 | Notebook | SHA-256 |
 |---|---|
-| CHEME-5800-L15a-Lecture-InitialValueProblems-Fall-2026.ipynb | `a90e5723fdccebe6e1068c70e337d2023b7aaddab721f675105576247d2aaad9` |
-| CHEME-5800-L15a-Example-ExplicitMethods-Fall-2026.ipynb | `4b2101f301a416324848cbf51ee5e2a134359933cdb5e0f1a37816d9e3d014a2` |
+| CHEME-5800-L15a-Lecture-InitialValueProblems-Fall-2026.ipynb | `605123451fb42b9c26d343f99f953da5d7d9823ae65e8e50bbef4e894ad11c53` |
+| CHEME-5800-L15a-Example-ExplicitMethods-Fall-2026.ipynb | `648d93f0d86fe6cddf7186f2207b0343ba5e9e0f17d728c4e13976956c68894c` |
 | CHEME-5800-L15a-Advanced-Derivation-EulerErrorAndStability-Fall-2026.ipynb | `24fa34c0ddd132e28e6a18474f62c28083c63fba670984d1250a3175d2e3707a` |
