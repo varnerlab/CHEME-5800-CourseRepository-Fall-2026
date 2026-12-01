@@ -24,6 +24,7 @@ datasets = [
   "L15a/config/memory.toml",
   "L15a/config/negative-feedback-loop.toml",
   "L15b/config/memory.toml",
+  "L15b/config/memory-no-loop.toml",
   "L15c/figs/Fig-LegS-Model/Fig-LegS-Model.svg",
   "L15a/slides/CHEME-5800-L15a-Slides-Fall-2026.pdf",
   "L15c/slides/CHEME-5800-L15c-Slides-Fall-2026.pdf",

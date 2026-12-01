@@ -62,7 +62,6 @@ end
 #   VLDataScienceMachineLearningPackage   the course package
 #
 # Standard library:
-using LinearAlgebra # eigenvalues of the Jacobian, for the Things to Try
 using Test # @test for the checks in the notebook
 #
 # Packages:
@@ -72,7 +71,7 @@ using Colors: RGBA # translucent plot panels
 #
 # The figure module is included above. The leading dot means "a module defined
 # here", as opposed to an installed package of the same name:
-using .L15bPlots # plot_stops, plot_pulse_runs, and plot_error_against_step
+using .L15bPlots # plot_response, plot_loop_comparison, plot_pulse_runs, and plot_error_against_step
 #
 # There is deliberately no `using .L15bMethods`. Re-running this file replaces
 # that module, and on Julia 1.12 a second `using` of the replacement makes every

@@ -421,8 +421,9 @@ const L15B_SOLUTION = joinpath(L15B_ROOT, "src", "Compute-solution.jl")
 const L15B_STARTER = joinpath(L15B_ROOT, "src", "Compute.jl")
 const L15B_CONFIG = joinpath(L15B_ROOT, "config", "memory.toml")
 
-# code that only the solution may hold: each marker sits on an answer line -
-const L15B_ANSWER_MARKERS = ["ODEProblem(", "OrdinaryDiffEq.solve(", "f!(k₁", "f!(k₄", "mystep(algorithm, "]
+# code that only the solution may hold: each marker sits on an answer line of the Euler step or the loop.
+# mysolve and the RK4 step are written out in the starter, so their lines are in both files -
+const L15B_ANSWER_MARKERS = ["return x + Δt * k₁", "x[:, 1] = x₀", "mystep(algorithm, "]
 
 """Include a lab source file into a fresh module, and return that module's `L15bMethods`."""
 function load_lab(path::String)::Module
@@ -488,8 +489,8 @@ function check_l15b_mysolve(sol::Module, starter::Module)
     x₀_copy = copy(x₀)
     kw = (t_start = 0.0, t_final = T, stops = [on, off], Δt_save = Δs, reltol = rt, abstol = at)
 
-    @test_throws ErrorException starter.mysolve(balances!, x₀, model; kw...)
     run = sol.mysolve(balances!, x₀, model; kw...)
+    @test starter.mysolve(balances!, x₀, model; kw...).x == run.x # the starter's mysolve is written out
     save_times = [0.0 + k * Δs for k in 0:round(Int, T / Δs)] # each save time from its index
     save_times[end] = T
     direct = OrdinaryDiffEq.solve(ODEProblem(balances!, copy(x₀), (0.0, T), model), Tsit5();
@@ -500,13 +501,6 @@ function check_l15b_mysolve(sol::Module, starter::Module)
     @test run.evaluations == direct.stats.nf
     @test x₀ == x₀_copy
 
-    # stops at the ends and past the end are dropped (Review Focus 2) -
-    @test sol.mysolve(balances!, x₀, model; kw..., stops = [0.0, on, off, T, T + Δs]).x == run.x
-    # a save step that does not divide the span (Review Focus 4) -
-    @test_throws ArgumentError sol.mysolve(balances!, x₀, model; kw..., Δt_save = T / (round(T / Δs) + 0.5))
-    @test_throws ArgumentError sol.mysolve(balances!, x₀, model; kw..., t_final = 0.0)
-    # a save step longer than the span rounds to zero saves (codex finding 4) -
-    @test_throws ArgumentError sol.mysolve(balances!, x₀, model; kw..., Δt_save = 1e10 * T)
     # a save step with no exact binary form: one save per step, and the last save at t_final (codex finding 1) -
     T_odd = 32.4
     Δs_odd = T_odd / 15 # computed as the lab computes each window step
@@ -563,7 +557,11 @@ function check_l15b_steps(sol::Module, starter::Module)
     states = [(x₀, 0.0), (pkg_run.x[k_inside, :], pkg_run.t[k_inside]), (x₀ .* (0.5 .+ rand(rng, length(x₀))), 0.0)]
 
     for alg in (ExplicitEulerMethod(), RungeKutta4Method())
-        @test_throws ErrorException starter.mystep(alg, balances!, x₀, model, 0.0, Δt)
+        if alg isa ExplicitEulerMethod
+            @test_throws ErrorException starter.mystep(alg, balances!, x₀, model, 0.0, Δt) # the Euler step is a TODO
+        else
+            @test starter.mystep(alg, balances!, x₀, model, 0.0, Δt) == sol.mystep(alg, balances!, x₀, model, 0.0, Δt) # the RK4 step is written out
+        end
         @test_throws ErrorException starter.myintegrate(balances!, x₀, model; t_start = 0.0, t_final = T, Δt = Δt, algorithm = alg)
         for (x, t) in states
             x_copy = copy(x)
@@ -663,7 +661,7 @@ function check_l15b_lab()
         failure = e
     end
     @test failure !== nothing
-    @test occursin("mysolve", sprint(showerror, failure))
+    @test occursin("myintegrate", sprint(showerror, failure)) # Task 1 runs, and Task 2 stops at the loop
 
     # the default settings, with every figure rendered -
     ws = run_lab(render = true)
@@ -671,13 +669,17 @@ function check_l15b_lab()
     model = nbvar(ws, :model)
     @test y == length(model.genes) + model.index["Y"]
 
-    # without the stops, the solver steps over the short pulse -
-    with_stops = nbvar(ws, :with_stops)
-    without_stops = nbvar(ws, :without_stops)
-    rise = maximum(with_stops.x[y, :]) - with_stops.x[y, 1]
-    @test rise > 0
-    @test maximum(abs.(without_stops.x[y, :] .- without_stops.x[y, 1])) < 0.01 * rise
-    @test with_stops.t == without_stops.t
+    # Task 1: the circuit switches on during the pulse and stays on after it ends -
+    response = nbvar(ws, :response)
+    pulse = nbvar(ws, :pulse)
+    @test response.t[end] > pulse.stop
+    @test response.x[y, end] > 10 * response.x[y, 1]
+
+    # Task 1: with the Y–Z loop cut, protein Y rises during the pulse and falls back after it ends -
+    loop_cut = nbvar(ws, :loop_cut)
+    @test loop_cut.t == response.t
+    @test maximum(loop_cut.x[y, :]) > 2 * loop_cut.x[y, 1]
+    @test loop_cut.x[y, end] < 2 * loop_cut.x[y, 1]
 
     # the measured orders, from successive largest errors on the window -
     euler_errors = nbvar(ws, :euler_errors)
@@ -688,14 +690,13 @@ function check_l15b_lab()
     @test all(3.5 .<= log2.(rk4_errors[1:end-1] ./ rk4_errors[2:end]) .<= 4.5)
 
     # the library reference is accurate enough: tightening both tolerances by 100 moves it far less than the RK4 error -
-    long_pulse = nbvar(ws, :long_pulse)
     reference = nbvar(ws, :reference)
     Δt = lab_setting("Δt")
-    window_start = long_pulse.stop
+    window_start = pulse.stop
     window_end = window_start + lab_setting("window_length")
     x_window = reference.x[:, round(Int, window_start / Δt) + 1]
     @test reference.t[round(Int, window_start / Δt) + 1] ≈ window_start
-    set_input!(model, "I", [long_pulse.start, long_pulse.stop], [long_pulse.concentration, long_pulse.baseline])
+    set_input!(model, "I", [pulse.start, pulse.stop], [pulse.concentration, pulse.baseline])
     rt = lab_setting("relative_tolerance")
     at = lab_setting("absolute_tolerance")
     solver = Base.invokelatest(getproperty, ws, :L15bMethods)
@@ -714,7 +715,6 @@ function check_l15b_lab()
         pulse_concentration = 1.25 * lab_setting("pulse_concentration"),
         pulse_start = lab_setting("pulse_start") + Δt,
         pulse_length = lab_setting("pulse_length") + Δt,
-        short_pulse_length = lab_setting("short_pulse_length") + lab_setting("Δt_save"),
         relative_tolerance = rt / 10,
         absolute_tolerance = at / 10,
         window_length = lab_setting("window_length") / 2,
@@ -735,7 +735,7 @@ function check_l15b_lab()
     Δt_off = 0.7 * Δt
     @test abs(lab_setting("pulse_start") / Δt_off - round(lab_setting("pulse_start") / Δt_off)) > 1e-6
     ws_off = run_lab(settings = (Δt = Δt_off,))
-    off_pulse = nbvar(ws_off, :long_pulse)
+    off_pulse = nbvar(ws_off, :pulse)
     off_grid = nbvar(ws_off, :euler).t
     @test any(abs.(off_grid .- off_pulse.start) .< 1e-9)
     @test any(abs.(off_grid .- off_pulse.stop) .< 1e-9)

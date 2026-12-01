@@ -12,7 +12,7 @@ an emulator of a fed-batch bioreactor to simulated runs.
 | Session | Schedule | Repository disposition |
 |---|---|---|
 | L15a | Initial value problems and explicit methods | [Lecture](L15a/CHEME-5800-L15a-Lecture-InitialValueProblems-Fall-2026.ipynb) · [Example](L15a/CHEME-5800-L15a-Example-ExplicitMethods-Fall-2026.ipynb) · [Error and stability derivation](L15a/CHEME-5800-L15a-Advanced-Derivation-EulerErrorAndStability-Fall-2026.ipynb) |
-| L15b | Solve a gene circuit with a library solver, and implement explicit Euler and RK4 | [Lab](L15b/CHEME-5800-L15b-Lab-ExplicitMethods-Fall-2026.ipynb) |
+| L15b | Follow a gene circuit with a library solver, implement explicit Euler, and compare it with RK4 | [Lab](L15b/CHEME-5800-L15b-Lab-ExplicitMethods-Fall-2026.ipynb) |
 | L15c | Structured state space models | [Lecture](L15c/CHEME-5800-L15c-Lecture-StructuredStateSpaceModels-Fall-2026.ipynb) · [Example](L15c/CHEME-5800-L15c-Example-TwoChannelForecast-Fall-2026.ipynb) |
 | L15d | Implement the bilinear discretization and the readout fit, and emulate a fed-batch bioreactor | [Lab](L15d/CHEME-5800-L15d-Lab-BioreactorEmulator-Fall-2026.ipynb) |
 

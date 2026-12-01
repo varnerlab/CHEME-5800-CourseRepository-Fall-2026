@@ -1,8 +1,11 @@
 # L15b: the library solve, explicit Euler, RK4, and a fixed-step loop.
 #
-# Students complete the TODOs in src/Compute.jl. The reference implementation, with every TODO
-# answered, is src/Compute-solution.jl. Each TODO says what to write, and the Hint under
-# it gives the syntax to use.
+# Two functions are written out for you, with a comment on each step: mysolve(...), which calls the
+# library solver (Task 1), and the RK4 version of mystep(...) (Task 3). Read them.
+#
+# You complete the TODOs in the Euler version of mystep(...) and in myintegrate(...) (Task 2). Each
+# TODO says what to write, and the Hint under it gives the syntax to use. The reference
+# implementation, with every TODO answered, is src/Compute-solution.jl.
 #
 # After you change this file, save it and rerun the setup cell of the notebook. The notebook calls
 # each function by its full name, for example L15bMethods.mysolve(...), so the rerun picks up your
@@ -26,12 +29,14 @@ export mysolve, mystep, myintegrate;
 Solve `dx/dt = f(x, p, t)` from `t_start` to `t_final` with the `Tsit5` method of the
 OrdinaryDiffEq package, and save the state every `Δt_save`.
 
+This function is written out for you. Read it one step at a time: the comment above each step says
+what the step does and why.
+
 ### What the library solver does
 The solver starts from `x₀` at `t_start` and takes steps forward in time. It picks the size of each
 step itself, so that the estimated error of each step stays below the tolerances. Where the
-solution changes slowly, the steps grow long. A long step can step over a jump in the input, such
-as an edge of an inducer pulse. Each time in `stops` makes the solver end a step exactly at that
-time.
+solution changes slowly, the steps grow long. Each time in `stops` makes the solver end a step
+exactly at that time.
 
 ### Arguments
 - `f!::Function`: the right-hand side, called as `f!(dx, x, p, t)`. It stores the rate of change of
@@ -39,8 +44,8 @@ time.
 - `x₀::Vector{Float64}`: the state at `t_start`.
 - `p`: the parameters, which the solver passes to `f!` as its third argument.
 - `t_start::Float64`, `t_final::Float64`: the first and the last time. `t_final` must be larger.
-- `stops::Vector{Float64}`: the times at which a step must end, such as the edges of a pulse. Only
-  the stops strictly between `t_start` and `t_final` are used.
+- `stops::Vector{Float64}`: the times at which a step must end, such as the edges of a pulse. Each
+  stop lies between `t_start` and `t_final`.
 - `Δt_save::Float64`: the time between saved states. `(t_final − t_start)/Δt_save` must be a whole
   number.
 - `reltol::Float64`, `abstol::Float64`: the largest error allowed in each step, relative to each
@@ -55,19 +60,15 @@ The named tuple `(t = t, x = x, evaluations = evaluations)`:
 - `evaluations::Int64`: the number of calls of `f!` that the solver made.
 
 ### Errors
-Throws an `ArgumentError` if a time bound is not finite, if `t_final` is not larger than
-`t_start`, or if `Δt_save` is not positive or does not divide the span into a whole number of
-saves. Throws an `ErrorException` if the solver stops before `t_final`. The vector `x₀` is not
-changed.
+Throws an `ErrorException` if the solver stops before `t_final`. The vector `x₀` is not changed.
 
 ### Steps
-1. Check the arguments, and list the save times (supplied).
-2. Keep the stops that lie strictly inside the span (TODO).
-3. Describe the problem for the solver (TODO).
-4. Solve the problem with `Tsit5` (TODO).
-5. Stop with an error if the solver did not reach `t_final` (TODO).
-6. Copy the saved times and states into `t` and `x` (TODO).
-7. Return the times, the states, and the number of calls of `f!` (TODO).
+1. List the times at which to save the state.
+2. Describe the problem for the solver.
+3. Solve the problem with `Tsit5`.
+4. Stop with an error if the solver did not reach `t_final`.
+5. Copy the saved times and states into `t` and `x`.
+6. Return the times, the states, and the number of calls of `f!`.
 
 ### Example
 ```julia
@@ -79,71 +80,62 @@ run.x[:, end] # the state at 240 min
 function mysolve(f!::Function, x₀::Vector{Float64}, p; t_start::Float64, t_final::Float64,
     stops::Vector{Float64}, Δt_save::Float64, reltol::Float64, abstol::Float64)::NamedTuple
 
-    # Step 1: check the arguments (supplied) -
-    # the time bounds must be finite numbers -
-    if isfinite(t_start) == false || isfinite(t_final) == false
-        throw(ArgumentError("the time bounds t_start and t_final must be finite"));
+    # Step 1: list the times at which to save the state.
+    # The solver picks its own step sizes, so its steps do not land on even times such as 1, 2, and
+    # 3 min. We give it the times at which we want the state instead: t_start, t_start + Δt_save,
+    # and so on up to t_final. The solver fills in the state at each of these times from the steps
+    # around it.
+    number_of_saves = round(Int, (t_final - t_start) / Δt_save); # the number of save steps from t_start to t_final
+    save_times = zeros(number_of_saves + 1); # one time per save step, plus t_start, filled below
+    for k ∈ 1:(number_of_saves + 1) # each save time
+        save_times[k] = t_start + (k - 1) * Δt_save; # the first save time is t_start
+    end
+    save_times[end] = t_final; # the last save time is exactly t_final, even after round-off in the sum above
+
+    # Step 2: describe the problem.
+    # An ODEProblem holds what the solver needs to know about dx/dt = f(x, p, t). Its four arguments are:
+    #   f!                  the function that computes the rates of change
+    #   copy(x₀)            the starting state. We pass a copy, so the solver cannot change our x₀
+    #   (t_start, t_final)  the time span, as a pair of numbers
+    #   p                   the parameters. The solver passes p to f! each time it calls f!
+    problem = OrdinaryDiffEq.ODEProblem(f!, copy(x₀), (t_start, t_final), p); # the problem, ready for the solver
+
+    # Step 3: solve the problem with the Tsit5 method.
+    # Tsit5 is a Runge-Kutta method, like RK4, with an error estimate for each step. When the error
+    # of a step is too large, the solver throws that step away and tries a shorter one. When the error
+    # is small, it keeps the step and tries a longer one next. The settings after the semicolon are:
+    #   tstops = stops       the times at which a step must end. We pass the pulse edges, where the
+    #                        inducer jumps, so that no step runs across a jump
+    #   saveat = save_times  the times at which to save the state, from Step 1
+    #   reltol, abstol       how much error each step may make: relative to the size of each
+    #                        concentration (reltol), and in nmol/gDW for a concentration near zero (abstol)
+    solution = OrdinaryDiffEq.solve(problem, OrdinaryDiffEq.Tsit5(); tstops = stops, saveat = save_times,
+        reltol = reltol, abstol = abstol); # the solution at the save times
+
+    # Step 4: check that the solver reached t_final.
+    # solution.retcode says how the solve ended. Success means that the solver reached t_final. Any
+    # other code means that it stopped early, for example because its steps became too small.
+    if solution.retcode != OrdinaryDiffEq.ReturnCode.Success # the solver stopped before t_final
+        error("the ODE solver stopped early");
     end
 
-    # the run must move forward in time -
-    if t_final <= t_start
-        throw(ArgumentError("t_final must be larger than t_start"));
+    # Step 5: copy the saved times and states into t and x.
+    # solution.t is the list of saved times. solution.u is the list of saved states: solution.u[k]
+    # is the state vector at the time solution.t[k]. We copy each state into one column of the
+    # matrix x. The fixed-step loop of Task 2 stores its states the same way.
+    number_of_times = length(solution.t); # the number of saved times
+    number_of_states = length(x₀); # the number of entries of the state: the mRNAs, then the proteins
+    t = zeros(number_of_times); # the saved times, filled below
+    x = zeros(number_of_states, number_of_times); # the saved states, one column per saved time, filled below
+    for k ∈ 1:number_of_times # each saved time
+        t[k] = solution.t[k]; # the k-th saved time
+        x[:, k] = solution.u[k]; # the state at that time, copied into column k
     end
 
-    # the save step must be a positive number -
-    if isfinite(Δt_save) == false || Δt_save <= 0.0
-        throw(ArgumentError("the save step Δt_save must be finite and positive"));
-    end
-
-    # the save step must divide the span into a whole number of saves, at least one -
-    number_of_saves = (t_final - t_start) / Δt_save; # the number of save steps, as a real number
-    if round(number_of_saves) < 1 || abs(number_of_saves - round(number_of_saves)) > 1e-9
-        throw(ArgumentError("(t_final − t_start)/Δt_save must be a positive whole number"));
-    end
-
-    # the save times. Each time comes from its index, so rounding errors do not add up, and the
-    # last save time is exactly t_final -
-    number_of_steps_saved = Int(round(number_of_saves)); # the number of save steps
-    save_times = zeros(number_of_steps_saved + 1); # the save times, filled below
-    for k ∈ 0:number_of_steps_saved # each save time
-        save_times[k + 1] = t_start + k * Δt_save; # the k-th save time after t_start
-    end
-    save_times[end] = t_final; # the last save time is the end of the run
-
-    # Step 2: keep the stops that lie strictly inside the span. A stop at t_start or t_final, or
-    # outside the span, would add nothing to the solve -
-    inside_stops = Float64[]; # the stops strictly between t_start and t_final, filled below
-    for k ∈ 1:length(stops) # each stop
-        # TODO: if stops[k] is larger than t_start and smaller than t_final, add it to inside_stops.
-        # Hint: write an if-block whose condition joins two comparisons with &&. Inside it, call push!(inside_stops, stops[k]).
-    end
-
-    # Step 3: describe the problem: the right-hand side, the starting state, the time span, and the
-    # parameters that the solver passes to f! -
-    # TODO: store the problem in problem, made with OrdinaryDiffEq.ODEProblem.
-    # Hint: ODEProblem takes four arguments in this order: f!, the starting state, the time span as the tuple (t_start, t_final), and p. Pass copy(x₀), so that the solver cannot change x₀.
-
-    # Step 4: solve the problem with the Tsit5 method. The solver ends a step at each stop, saves the
-    # state at each save time, and keeps the error of each step below the tolerances -
-    # TODO: store the result in solution, from OrdinaryDiffEq.solve with problem and the method OrdinaryDiffEq.Tsit5().
-    # Hint: the settings are keyword arguments after a semicolon: tstops (the stops to land on), saveat (the list of save times, save_times), reltol, and abstol.
-
-    # Step 5: stop with an error if the solver did not reach t_final -
-    # TODO: if solution.retcode is not OrdinaryDiffEq.ReturnCode.Success, call error("the ODE solver stopped early").
-    # Hint: compare the two with != in the condition of an if-block.
-
-    # Step 6: copy the saved times and states into t and x. solution.t[k] is the k-th saved time,
-    # and solution.u[k] is the state at that time, a vector with one entry per entry of x₀ -
-    # TODO: make t, a vector of zeros with one entry per saved time, and x, a matrix of zeros with one row per entry of the state and one column per saved time.
-    # Hint: length(solution.t) is the number of saved times. zeros(n) makes a vector of n zeros, and zeros(m, n) makes an m × n matrix of zeros.
-
-    # TODO: for each saved time k, store solution.t[k] in t[k], and copy solution.u[k] into column k of x.
-    # Hint: inside the loop over k ∈ 1:number_of_times, write a second loop over the entries i ∈ 1:number_of_states, and set x[i, k] to entry i of solution.u[k].
-
-    # Step 7: return the times, the states, and the number of calls of f! -
-    # TODO: replace the error(...) line at the end of the function with a return of the named tuple (t = t, x = x, evaluations = ...).
-    # Hint: the solver counts its calls of f! in solution.stats.nf.
-    error("Complete mysolve in src/Compute.jl");
+    # Step 6: return the times, the states, and the number of rate evaluations.
+    # solution.stats.nf counts the calls of f! that the solver made, including the calls for the
+    # steps that it threw away. Task 3 compares this count with the fixed-step methods.
+    return (t = t, x = x, evaluations = solution.stats.nf);
 end
 
 """
@@ -196,6 +188,8 @@ end
 Take one step of the classical fourth-order Runge–Kutta method (RK4) of `dx/dt = f(x, p, t)` from
 the state `x` at the time `t`.
 
+This method is written out for you. Your loop in `myintegrate` runs it without changes.
+
 ### The method
 RK4 evaluates the slope four times in each step:
 - `k₁` at the start of the step: the state `x` and the time `t`.
@@ -220,11 +214,11 @@ of `k₁`, `k₂`, `k₃`, and `k₄` are 1, 2, 2, and 1, and the average divide
 The state at `t + Δt`, a new vector with the same length as `x`. The vector `x` is not changed.
 
 ### Steps
-1. Compute `k₁` at the start of the step (TODO).
-2. Compute `k₂` at the midpoint, from half a step along `k₁` (TODO).
-3. Compute `k₃` at the midpoint, from half a step along `k₂` (TODO).
-4. Compute `k₄` at the end of the step, from a whole step along `k₃` (TODO).
-5. Return the state after one step along the weighted average of the slopes (TODO).
+1. Compute `k₁` at the start of the step.
+2. Compute `k₂` at the midpoint, from half a step along `k₁`.
+3. Compute `k₃` at the midpoint, from half a step along `k₂`.
+4. Compute `k₄` at the end of the step, from a whole step along `k₃`.
+5. Return the state after one step along the weighted average of the slopes.
 
 ### Example
 On the test equation `dx/dt = λx` with `λ = -0.5`, the state `x = [1.0]`, and the step
@@ -240,26 +234,21 @@ function mystep(algorithm::RungeKutta4Method, f!::Function, x::Vector{Float64}, 
     k₃ = zeros(length(x)); # the second slope at the midpoint
     k₄ = zeros(length(x)); # the slope at the end of the step
 
-    # Step 1: k₁ at the start of the step -
-    # TODO: call f! so that it stores the rates at the state x and the time t in k₁.
-    # Hint: this is the same call as in the Euler step.
+    # Step 1: k₁ at the start of the step. f! stores the rates in its first argument -
+    f!(k₁, x, p, t); # the rates at the state x and the time t
 
     # Step 2: k₂ at the midpoint time, at the trial state half a step from x along k₁ -
-    # TODO: call f! so that it stores in k₂ the rates at that trial state and the midpoint time.
-    # Hint: half a step along k₁ is x + (Δt / 2) * k₁. Pass this expression to f! in place of x, and pass t + Δt / 2 in place of t.
+    f!(k₂, x + (Δt / 2) * k₁, p, t + Δt / 2); # the rates at the first midpoint estimate
 
     # Step 3: k₃ at the midpoint time again, at the trial state half a step from x along k₂ -
-    # TODO: call f! so that it stores in k₃ the rates at that trial state and the midpoint time.
-    # Hint: this call is the Step 2 call, with k₂ in place of k₁ in the trial state.
+    f!(k₃, x + (Δt / 2) * k₂, p, t + Δt / 2); # the rates at the second midpoint estimate
 
     # Step 4: k₄ at the end time, at the trial state a whole step from x along k₃ -
-    # TODO: call f! so that it stores in k₄ the rates at that trial state and the end time.
-    # Hint: a whole step along k₃ is x + Δt * k₃, and the end time is t + Δt.
+    f!(k₄, x + Δt * k₃, p, t + Δt); # the rates at the end estimate
 
-    # Step 5: move a whole step along the weighted average of the four slopes -
-    # TODO: replace the error(...) line at the end of the function with a return of the next state.
-    # Hint: the weights of k₁, k₂, k₃, and k₄ are 1, 2, 2, and 1, and the weighted average divides their weighted sum by 6. The next state is x plus Δt times that average.
-    error("Complete mystep for RungeKutta4Method in src/Compute.jl");
+    # Step 5: move a whole step along the weighted average of the four slopes. The weights are
+    # 1, 2, 2, and 1, and the weighted sum is divided by 6 -
+    return x + (Δt / 6) * (k₁ + 2 * k₂ + 2 * k₃ + k₄);
 end
 
 """
