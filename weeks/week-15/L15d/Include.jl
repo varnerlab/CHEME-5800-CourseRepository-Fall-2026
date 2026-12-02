@@ -44,7 +44,7 @@ end
 # lab, and re-running this setup file must reload those edits. Julia 1.12
 # replaces the module silently. Notebook calls stay qualified
 # (`L15dLegS.mydiscretize(...)`) so they resolve against the replacement module.
-include(joinpath(@__DIR__, "src", "Compute-solution.jl"))
+include(joinpath(@__DIR__, "src", "Compute.jl"))
 
 # The supplied reactor simulator, LegS helpers, and figures; loaded once.
 if !isdefined(@__MODULE__, :L15dBioreactor)
