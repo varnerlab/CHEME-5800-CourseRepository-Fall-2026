@@ -1,6 +1,6 @@
 schema_version = 2
 week = 15
-version = "1.2"
+version = "1.3"
 status = "ready"
 cadence = "meeting"
 title = "Numerical solution of initial value problems, and structured state space models"
@@ -31,7 +31,7 @@ datasets = [
   "L15a/slides/CHEME-5800-L15a-Slides-Fall-2026.pdf",
   "L15c/slides/CHEME-5800-L15c-Slides-Fall-2026.pdf",
 ]
-student_paths = ["README.md", "L15a", "L15b", "L15c"]
+student_paths = ["README.md", "L15a", "L15b", "L15c", "L15d"]
 instructor_only_paths = ["../../instructor/validation/week-15"]
 [validation]
 julia = "julia --startup-file=no --project=. instructor/validation/week-15/runtests.jl"
