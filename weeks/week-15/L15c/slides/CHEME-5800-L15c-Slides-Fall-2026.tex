@@ -49,14 +49,15 @@
     \item \hilite{Build the LegS state space model}: the HiPPO-LegS matrices
       make the hidden state hold a polynomial approximation of the
       past input. The model is stable, and the bilinear discretization or the
-      zero-order hold steps it in time.
+      zero-order hold gives the discrete matrices.
     \item \hilite{Extend the model to several inputs and outputs}: each input
-      channel gets its own copy of the LegS model, which makes the state matrix
-      block diagonal. One output matrix combines all the copies.
+      channel gets its own LegS filter, a copy of the one-channel model. The
+      state matrix is block diagonal, and one output matrix combines all the
+      filters.
     \item \hilite{Fit the output matrix by ridge regression}: with the state
       and input matrices fixed, the predicted output is linear in the output
       matrix. One linear solve fits it, to recall a past input, forecast a
-      later one, or predict another signal.
+      later input, or predict another signal.
   \end{itemize}
   \slidenote{Lecture:}{\href{\lecturelink}{Structured State Space Models}}
   \lecturesource{Introduction and three Learning Objectives.}
@@ -357,10 +358,10 @@
   \begin{itemize}\setlength{\itemsep}{0.4em}
     \item \textbf{\ink{The hidden state is a fading memory of the input.}} It
       holds a polynomial approximation of the past input, most accurate for
-      recent inputs. Both discretizations keep the model stable for any step.
-    \item \textbf{\ink{One filter per channel, one dense output matrix.}} The
-      state and input matrices are block diagonal, and the output matrix
-      combines every channel.
+      recent inputs. Both discretizations keep the model stable for any time
+      step.
+    \item \textbf{\ink{One LegS model per input channel.}} The state and input
+      matrices are block diagonal. Each output can combine every channel.
     \item \textbf{\ink{One encoding, many outputs.}} The state equation encodes
       the inputs with fixed matrices, and one linear solve fits $\mathbf{C}$
       for each choice of output.

@@ -10,6 +10,8 @@ The 19-slide deck follows the [Structured State Space Models lecture](../CHEME-5
 
 **Synced on December 2, 2026,** to the new Task 3 of the example: the example now keeps the output matrix fixed and feeds each forecast back in as the next input, in place of the recall of past inputs. Slide 3 and the example slide changed. The example slide lists the three tasks, with the steps of Tasks 2 and 3 and the loop of the fed-back forecast.
 
+**Synced again on December 2, 2026,** to the lecture's new objectives and takeaways: objective 1 says the discretization gives the discrete matrices, objective 2 names the LegS filter, and the second takeaway is now "One LegS model per input channel".
+
 The style files and Cornell seal are copied unchanged from L14a (identical to L13a, which matches the approved L6a deck). The deck keeps their 16:9 format, typography, palette, title page, and footer. Text and equations are editable in the LaTeX source.
 
 ## Build
@@ -58,5 +60,5 @@ Source notebook snapshots (SHA-256):
 
 | Notebook | SHA-256 |
 |---|---|
-| CHEME-5800-L15c-Lecture-StructuredStateSpaceModels-Fall-2026.ipynb | `cc7e9ec03adcbc2466efb4411a118c66ea518d82db1b7eb83651a8d016cee7e6` |
-| CHEME-5800-L15c-Example-TwoChannelForecast-Fall-2026.ipynb | `3b8287d6d4422596a875efe5e5acb20a7c9eab066585c1e493161ac3d1ad811a` |
+| CHEME-5800-L15c-Lecture-StructuredStateSpaceModels-Fall-2026.ipynb | `28860b68008fa05eadce625c1accde717394123130f1a1992c79817671bb7034` |
+| CHEME-5800-L15c-Example-TwoChannelForecast-Fall-2026.ipynb | `bf761efb4da2fbe6b51ccbd7c5f81fe29c861e3d102b37a4a75b13948b4f83a1` |
