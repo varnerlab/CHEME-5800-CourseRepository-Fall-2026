@@ -21,7 +21,7 @@
 
 
 # --- 1. PATHS ----------------------------------------------------------------
-# `@__DIR__` is the folder holding *this* file, not `pwd()`, so the joins below
+# The macro `@__DIR__` gives the folder holding *this* file, not `pwd()`, so the joins below
 # hold whether the notebook was launched from here or from the repository root.
 # The guard makes re-running the setup cell harmless, which matters because a
 # `const` may not be rebound once it is set.
@@ -39,14 +39,14 @@ if !isdefined(@__MODULE__, :CHEME5800_BOOTSTRAP_LOADED) ||
     include(joinpath(@__DIR__, "..", "..", "..", "Include.jl"))
 end
 
-# `L15dEmulator` holds the student functions mydiscretize(...) and myfit(...). The
+# The module `L15dLegS` holds the student functions mydiscretize(...) and myfit(...). The
 # include is deliberately unguarded: students edit `src/Compute.jl` during the
 # lab, and re-running this setup file must reload those edits. Julia 1.12
 # replaces the module silently. Notebook calls stay qualified
-# (`L15dEmulator.mydiscretize(...)`) so they resolve against the replacement module.
-include(joinpath(@__DIR__, "src", "Compute.jl"))
+# (`L15dLegS.mydiscretize(...)`) so they resolve against the replacement module.
+include(joinpath(@__DIR__, "src", "Compute-solution.jl"))
 
-# The supplied reactor simulator, emulator helpers, and figures; loaded once.
+# The supplied reactor simulator, LegS helpers, and figures; loaded once.
 if !isdefined(@__MODULE__, :L15dBioreactor)
     include(joinpath(@__DIR__, "src", "Bioreactor.jl"))
 end
@@ -64,25 +64,26 @@ end
 #
 # Already imported by the root bootstrap above, listed so this block is the
 # whole picture rather than most of it:
-#   VLDataScienceMachineLearningPackage   the course package, with legs, discretize, rollout, and fit_readout!
+#   VLDataScienceMachineLearningPackage   the course package, with build, MyMimoLegSHippoModel, legs, discretize, rollout, and fit_readout!
 #
 # Standard library:
 using LinearAlgebra # norms for the checks
-using Statistics # mean for the errors of the emulator
-using Random # the seeded draw of the feed policies
+using Statistics # mean for the errors of the forecasts
+using Random # the seeded random draws of the feed policies, the split, and the noise
 using Test # @test for the checks in the notebook
 #
 # Packages:
 using Plots # figures and plot themes
-using PrettyTables # the table of the test runs
+using DataFrames # the table of the test runs, one row per run
+using PrettyTables # the formatting of that table
 #
 # The supplied modules are included above. The leading dot means "a module
 # defined here", as opposed to an installed package of the same name:
 using .L15dBioreactor # build_parameters and simulate
-using .L15dUtility # scale_columns, unscale_columns, inputrows, and emulate
-using .L15dPlots # plot_runs and plot_test_runs
+using .L15dUtility # scale_columns, unscale_columns, inputrows, and forecastrun
+using .L15dPlots # plot_runs, plot_test_runs, plot_simulation, and plot_sweep
 #
-# There is deliberately no `using .L15dEmulator`. Re-running this file replaces
+# There is deliberately no `using .L15dLegS`. Re-running this file replaces
 # that module, and on Julia 1.12 a second `using` of the replacement makes every
-# exported name ambiguous. The notebook calls L15dEmulator.mydiscretize(...) and
-# L15dEmulator.myfit(...) by their qualified names instead.
+# exported name ambiguous. The notebook calls L15dLegS.mydiscretize(...) and
+# L15dLegS.myfit(...) by their qualified names instead.

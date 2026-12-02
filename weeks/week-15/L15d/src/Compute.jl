@@ -5,9 +5,9 @@
 # the syntax to use.
 #
 # After you change this file, save it and rerun the setup cell of the notebook. The notebook calls
-# each function by its full name, for example L15dEmulator.mydiscretize(...), so the rerun picks
+# each function by its full name, for example L15dLegS.mydiscretize(...), so the rerun picks
 # up your changes.
-module L15dEmulator
+module L15dLegS
 
 using LinearAlgebra # I, the identity matrix of any size, the backslash solve, and exp, the matrix exponential
 
@@ -17,9 +17,10 @@ export mydiscretize, myfit;
 """
     mydiscretize(A::Matrix{Float64}, B::Matrix{Float64}, Δt::Float64, method::Symbol) -> Tuple{Matrix{Float64}, Matrix{Float64}}
 
-The discretization of the model `dx/dt = A x + B u` at the step `Δt`, by the bilinear discretization
-(`method = :bilinear`) or the zero-order hold (`method = :zoh`). The discrete model steps
-`x_k = Ā x_{k-1} + B̄ u_k`. The bilinear discretization gives
+Discretize the continuous model `dx/dt = A x + B u` at the step `Δt`, with the bilinear
+discretization (`method = :bilinear`) or the zero-order hold (`method = :zoh`). Here `x` is the
+hidden state, and `u` is the input. The discrete model steps `x_k = Ā x_{k-1} + B̄ u_k`. The
+bilinear discretization gives
 
     Ā = (I − (Δt/2) A)⁻¹ (I + (Δt/2) A),    B̄ = (I − (Δt/2) A)⁻¹ Δt B
 
@@ -34,7 +35,7 @@ inverses.
 ### Arguments
 - `A::Matrix{Float64}`: the continuous state matrix, `n × n`. The zero-order hold needs an invertible `A`.
 - `B::Matrix{Float64}`: the continuous input matrix, `n × d`.
-- `Δt::Float64`: the step, a positive number.
+- `Δt::Float64`: the step, a finite positive number.
 - `method::Symbol`: `:bilinear` for the bilinear discretization, or `:zoh` for the zero-order hold.
 
 ### Returns
@@ -42,7 +43,7 @@ The tuple `(Ā, B̄)`: `Ā` is `n × n`, and `B̄` is `n × d`.
 
 ### Errors
 Throws an `ArgumentError` if `A` is not square, if `B` does not have one row per row of `A`, if
-`Δt` is not positive, or if `method` is not `:bilinear` or `:zoh`.
+`Δt` is not a finite positive number, or if `method` is not `:bilinear` or `:zoh`.
 
 ### Steps
 1. Check the arguments (supplied).
@@ -53,8 +54,8 @@ Throws an `ArgumentError` if `A` is not square, if `B` does not have one row per
 
 ### Example
 ```julia
-(Ā, B̄) = L15dEmulator.mydiscretize(A, B, 1.0, :bilinear); # the bilinear discretization
-(Ā, B̄) = L15dEmulator.mydiscretize(A, B, 1.0, :zoh); # the zero-order hold
+(Ā, B̄) = L15dLegS.mydiscretize(A, B, 1.0, :bilinear); # the bilinear discretization
+(Ā, B̄) = L15dLegS.mydiscretize(A, B, 1.0, :zoh); # the zero-order hold
 ```
 """
 function mydiscretize(A::Matrix{Float64}, B::Matrix{Float64}, Δt::Float64, method::Symbol)::Tuple{Matrix{Float64}, Matrix{Float64}}
@@ -82,16 +83,22 @@ function mydiscretize(A::Matrix{Float64}, B::Matrix{Float64}, Δt::Float64, meth
 
     # Step 2: the identity matrix of the size of A -
     n = size(A, 1); # the number of states
-    # TODO: store the n × n identity matrix in identity.
+    # TODO: store the n × n identity matrix in a variable named identity.
     # Hint: Matrix{Float64}(I, n, n) makes an n × n identity matrix of Float64 numbers.
 
     # Step 3: the bilinear discretization: solve left ⋅ Ā = right and left ⋅ B̄ = Δt ⋅ B -
     if method == :bilinear # the bilinear discretization
-        # TODO: store I − (Δt/2) A in left, and I + (Δt/2) A in right.
-        # Hint: a number times a matrix is written (Δt / 2) * A, and matrices of the same size add and subtract with + and -.
+        # TODO: store I − (Δt/2) A in a variable named left, where I is your identity matrix from Step 2.
+        # Hint: a number times a matrix is written (Δt / 2) * A, and two matrices of the same size subtract with -.
 
-        # TODO: store the solution of left ⋅ Ā = right in Ā, and the solution of left ⋅ B̄ = Δt ⋅ B in B̄.
-        # Hint: M \ N solves the linear system M ⋅ Z = N for Z, without forming the inverse of M.
+        # TODO: store I + (Δt/2) A in a variable named right.
+        # Hint: write it as you wrote left, with + in place of -.
+
+        # TODO: store the solution Ā of left ⋅ Ā = right. To type Ā, type A\bar and then press Tab.
+        # Hint: M \ N solves the linear system M ⋅ Z = N for Z, without forming the inverse of M. Multiplying Ā = left⁻¹ ⋅ right on the left by left gives left ⋅ Ā = right.
+
+        # TODO: store the solution B̄ of left ⋅ B̄ = Δt ⋅ B. To type B̄, type B\bar and then press Tab.
+        # Hint: put the right-hand side in parentheses, as in M \ (c * N). Julia reads M \ c * N as (M \ c) * N, because \ and * have the same precedence, and that fails with a MethodError.
     end
 
     # Step 4: the zero-order hold: Ā = e^(A Δt), and solve A ⋅ B̄ = (Ā − I) B -
@@ -99,8 +106,8 @@ function mydiscretize(A::Matrix{Float64}, B::Matrix{Float64}, Δt::Float64, meth
         # TODO: store the matrix exponential e^(A Δt) in Ā.
         # Hint: exp(M) is the matrix exponential of a square matrix M. The dotted exp.(M) takes the exponential of each entry, which is a different matrix.
 
-        # TODO: store the solution of A ⋅ B̄ = (Ā − I) B in B̄.
-        # Hint: use the backslash solve, as in Step 3, with the identity matrix from Step 2.
+        # TODO: store the solution B̄ of A ⋅ B̄ = (Ā − I) B, where I is your identity matrix from Step 2.
+        # Hint: use the backslash solve, as in Step 3. The right-hand side is the product of the matrix Ā − I and B; put it in parentheses.
     end
 
     # Step 5: return -
@@ -112,9 +119,10 @@ end
 """
     myfit(X::Matrix{Float64}, Y::Matrix{Float64}, δ::Float64) -> Matrix{Float64}
 
-The ridge regression fit of the output matrix `C`. The fit chooses the `C` that minimizes the sum of
+Fit the output matrix `C` by ridge regression. The fit chooses the `C` that minimizes the sum of
 the squared errors `‖y_k − C x_k‖²` over the rows `k`, plus `δ` times the sum of the squared entries
-of `C`. That `C` solves the linear system
+of `C`. Row `k` of `X` holds the hidden state `x_k`, and row `k` of `Y` holds the output `y_k`. That `C`
+solves the linear system
 
     (XᵀX + δ I) Cᵀ = XᵀY
 
@@ -122,15 +130,15 @@ where `I` is the identity matrix with one row per column of `X`. The function so
 it does not form an inverse.
 
 ### Arguments
-- `X::Matrix{Float64}`: the hidden states, one row per step: `T × H`.
-- `Y::Matrix{Float64}`: the outputs we want, one row per step: `T × d_out`. Row `k` is the output we want from row `k` of `X`.
-- `δ::Float64`: the regularization parameter, zero or larger.
+- `X::Matrix{Float64}`: the hidden states, `T × H`: one row per step, and one column per hidden state.
+- `Y::Matrix{Float64}`: the outputs we want, `T × d_out`: one row per step, and one column per output channel. Row `k` is the output we want from row `k` of `X`.
+- `δ::Float64`: the regularization parameter, a finite number, zero or larger.
 
 ### Returns
 The output matrix `C`, a `d_out × H` matrix.
 
 ### Errors
-Throws an `ArgumentError` if `X` and `Y` have different numbers of rows, or if `δ` is negative.
+Throws an `ArgumentError` if `X` and `Y` have different numbers of rows, or if `δ` is negative or not finite.
 
 ### Steps
 1. Check the arguments (supplied).
@@ -141,7 +149,7 @@ Throws an `ArgumentError` if `X` and `Y` have different numbers of rows, or if `
 
 ### Example
 ```julia
-C = L15dEmulator.myfit(X, Y, 1e-4);
+C = L15dLegS.myfit(X, Y, 1e-4);
 ```
 """
 function myfit(X::Matrix{Float64}, Y::Matrix{Float64}, δ::Float64)::Matrix{Float64}
@@ -157,21 +165,21 @@ function myfit(X::Matrix{Float64}, Y::Matrix{Float64}, δ::Float64)::Matrix{Floa
         throw(ArgumentError("the regularization parameter δ must be finite and zero or larger"));
     end
 
-    # Step 2: the regularized Gram matrix XᵀX + δ I -
+    # Step 2: the matrix XᵀX + δ I, H × H -
     H = size(X, 2); # the number of hidden states
-    # TODO: store XᵀX + δ I in G, where I is the H × H identity matrix.
-    # Hint: transpose(X) is the transpose of X, and Matrix{Float64}(I, H, H) is the H × H identity matrix.
+    # TODO: store XᵀX + δ I in a variable named G, where I is the H × H identity matrix.
+    # Hint: transpose(X) is the transpose of X, * multiplies two matrices, and Matrix{Float64}(I, H, H) is the H × H identity matrix.
 
     # Step 3: the right-hand side XᵀY -
-    # TODO: store XᵀY in R.
-    # Hint: R has one row per hidden state and one column per output channel. Check its size with size(R).
+    # TODO: store XᵀY in a variable named R.
+    # Hint: use transpose(X) and *, as in Step 2. R has one row per hidden state and one column per output channel; check its size with size(R).
 
     # Step 4: solve G ⋅ Cᵀ = R -
-    # TODO: store the solution of G ⋅ Cᵀ = R in Cᵀ.
+    # TODO: store the solution Cᵀ of G ⋅ Cᵀ = R. To type Cᵀ, type C\^T and then press Tab.
     # Hint: use the backslash solve, as in mydiscretize.
 
     # Step 5: return the output matrix, d_out × H -
-    # TODO: replace the error(...) line at the end of the function with a return of C, the transpose of Cᵀ.
+    # TODO: replace the error(...) line at the end of the function with a line that returns the transpose of Cᵀ, which is C. No variable named C exists yet.
     # Hint: Matrix(transpose(M)) makes the transpose of M as a plain matrix.
     error("Complete myfit in src/Compute.jl");
 end

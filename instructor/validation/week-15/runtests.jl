@@ -1090,16 +1090,16 @@ const L15D_LAB = joinpath(L15D_ROOT, "CHEME-5800-L15d-Lab-BioreactorEmulator-Fal
 const L15D_ANSWER_MARKERS = ["Matrix{Float64}(I, n, n)", "left \\ right", "exp(Δt * A)", "A \\ ((Ā - identity) * B)", "G \\ R",
     "transpose(X) * X", "transpose(X) * Y", "return (Ā, B̄)", "Matrix(transpose(Cᵀ))"]
 
-"""Include a lab source file into a fresh module, and return that module's `L15dEmulator`."""
+"""Include a lab source file into a fresh module, and return that module's `L15dLegS`."""
 function load_l15d(path::String)::Module
     workspace = Module(:L15dLabValidation)
     Base.include(workspace, path)
-    return Base.invokelatest(getproperty, workspace, :L15dEmulator)
+    return Base.invokelatest(getproperty, workspace, :L15dLegS)
 end
 
 """The L15d student-function checks, run in the latest world."""
 function check_l15d_functions(sol::Module, starter::Module)
-    @test sort(names(sol)) == sort([:L15dEmulator, :mydiscretize, :myfit])
+    @test sort(names(sol)) == sort([:L15dLegS, :mydiscretize, :myfit])
     @test sort(names(starter)) == sort(names(sol))
 
     # the solution matches the package at several steps and sizes -
@@ -1143,8 +1143,12 @@ function check_l15d_functions(sol::Module, starter::Module)
         @test any(line -> occursin(marker, line), solution_code)
         @test !any(line -> occursin(marker, line), starter_code)
     end
-    @test count(line -> startswith(line, "# TODO"), starter_lines) == 10
-    @test count(line -> startswith(line, "# Hint"), starter_lines) == 10
+    # one TODO and one Hint for each line a student writes: each answer line of the solution -
+    shared_lines = filter(line -> !startswith(line, "# TODO") && !startswith(line, "# Hint"), starter_lines)
+    number_of_answer_lines = length(solution_lines) - length(shared_lines)
+    @test number_of_answer_lines > 0
+    @test count(line -> startswith(line, "# TODO"), starter_lines) == number_of_answer_lines
+    @test count(line -> startswith(line, "# Hint"), starter_lines) == number_of_answer_lines
 end
 
 @meeting "L15d" begin
@@ -1153,18 +1157,19 @@ end
     end
 end
 
-"""The mean squared error of the scaled states of each test run, and the relative titer error."""
+"""The mean squared error of each test run's forecasts against its noiseless measurements after the warm-up, after scaling, and the relative titer error."""
 function l15d_scores(ws::Module)
     runs = nbvar(ws, :runs)
     test = nbvar(ws, :test)
-    emulated = nbvar(ws, :emulated)
-    x_scaled = nbvar(ws, :x_scaled)
+    forecasts = nbvar(ws, :forecasts)
+    m = nbvar(ws, :m)
     lower = nbvar(ws, :lower)
     upper = nbvar(ws, :upper)
     titer = 5
     scale = nbvar(ws, :scale_columns) # the supplied scaling of the lab
-    scaled = [sum(abs2, Base.invokelatest(scale, emulated[i], lower, upper) - x_scaled[i]) / length(x_scaled[i]) for i in test]
-    titers = [abs(emulated[i][end, titer] - runs[i].x[end, titer]) / runs[i].x[end, titer] for i in test]
+    noiseless = [Base.invokelatest(scale, runs[i].s[(m + 1):end, :], lower, upper) for i in 1:length(runs)] # after the warm-up
+    scaled = [sum(abs2, Base.invokelatest(scale, forecasts[i], lower, upper) - noiseless[i]) / length(noiseless[i]) for i in test]
+    titers = [abs(forecasts[i][end, titer] - runs[i].s[end, titer]) / runs[i].s[end, titer] for i in test]
     return (scaled = scaled, titers = titers)
 end
 
@@ -1211,17 +1216,59 @@ function check_l15d_lab()
     for i in 1:number_of_runs
         first_on = findfirst(f -> f > 0, runs[i].pump) # the first step during which the pump ran
         if first_on !== nothing
-            @test maximum(runs[i].x[first_on:end, 3]) <= policies[i, 3] + 1e-4 # the pump stops at Glc_max
+            @test maximum(runs[i].s[first_on:end, 3]) <= policies[i, 3] + 1e-4 # the pump stops at Glc_max
         end
     end
-    # the emulator follows the held-out runs -
+    # the assay noise: relative, with the standard deviation noise_cv, and none on an entry that is zero -
+    noise_cv = notebook_setting(L15D_LAB, "noise_cv")
+    measured = nbvar(ws, :corrupted)
+    relative = Float64[]
+    for i in 1:number_of_runs
+        @test size(measured[i]) == size(runs[i].s)
+        @test all(measured[i][runs[i].s .== 0.0] .== 0.0)
+        nonzero = runs[i].s .!= 0.0
+        append!(relative, measured[i][nonzero] ./ runs[i].s[nonzero] .- 1.0)
+    end
+    spread = sqrt(sum(abs2, relative .- sum(relative) / length(relative)) / (length(relative) - 1)) # the sample standard deviation
+    @test abs(spread - noise_cv) < 5 * noise_cv / sqrt(2 * length(relative)) # within five standard errors of noise_cv
+    @test abs(sum(relative) / length(relative)) < 5 * noise_cv / sqrt(length(relative)) # within five standard errors of zero
+
+    # the forecasts start after the warm-up, and forecastrun matches the one-step forecast at the last step -
+    T = size(runs[1].s, 1)
+    m = nbvar(ws, :m)
+    @test m == round(Int, notebook_setting(L15D_LAB, "warmup") / notebook_setting(L15D_LAB, "Δt")) + 1
+    @test all(size(f) == (T - m, size(runs[1].s, 2)) for f in nbvar(ws, :forecasts))
+    model = nbvar(ws, :model)
+    s_scaled = nbvar(ws, :s_scaled)
+    policy_scaled = nbvar(ws, :policy_scaled)
+    forecastrun = nbvar(ws, :forecastrun)
+    i = first(nbvar(ws, :test))
+    U = Base.invokelatest(nbvar(ws, :inputrows), s_scaled[i], policy_scaled[i], runs[i].pump)
+    X = Base.invokelatest(rollout, model, U)
+    @test vec(Base.invokelatest(forecastrun, model, s_scaled[i], policy_scaled[i], runs[i].pump, T - 1)) ≈ model.C * X[T - 1, :]
+    @test_throws ArgumentError Base.invokelatest(forecastrun, model, s_scaled[i], policy_scaled[i], runs[i].pump, 0)
+    @test_throws ArgumentError Base.invokelatest(forecastrun, model, s_scaled[i], policy_scaled[i], runs[i].pump, T)
+
+    # the forecasts follow the held-out runs, loosely with the assay noise -
     @test nbvar(ws, :model).discretization == notebook_setting(L15D_LAB, "discretization")
     scores = l15d_scores(ws)
-    @test maximum(scores.titers) < 0.05
-    @test maximum(scores.scaled) < 1e-3
+    @test maximum(scores.titers) < 0.5
 
-    # Things to Try: the zero-order hold also follows the held-out runs -
-    ws_zoh = run_notebook(L15D_LAB; settings = (discretization = :zoh,), extra = L15D_SOLUTION)
+    # Things to Try: with the noise, a run forecast from its first measurement drifts further than after the warm-up -
+    ws_cold = run_notebook(L15D_LAB; settings = (warmup = 0.0,), extra = L15D_SOLUTION)
+    @test nbvar(ws_cold, :m) == 1
+    @test maximum(l15d_scores(ws_cold).titers) > maximum(scores.titers)
+
+    # Things to Try: without the noise, the forecasts follow the held-out runs closely -
+    ws_clean = run_notebook(L15D_LAB; settings = (noise_cv = 0.0,), extra = L15D_SOLUTION)
+    @test nbvar(ws_clean, :corrupted) == [r.s for r in nbvar(ws_clean, :runs)]
+    clean_scores = l15d_scores(ws_clean)
+    @test maximum(clean_scores.titers) < 0.05
+    @test maximum(clean_scores.scaled) < 1e-3
+    @test sum(clean_scores.scaled) < sum(scores.scaled)
+
+    # Things to Try: the zero-order hold also follows the held-out runs closely without the noise -
+    ws_zoh = run_notebook(L15D_LAB; settings = (discretization = :zoh, noise_cv = 0.0), extra = L15D_SOLUTION)
     @test nbvar(ws_zoh, :model).discretization == :zoh
     @test nbvar(ws_zoh, :model).Ā ≈ discretize(legs(notebook_setting(L15D_LAB, "legs_order"), size(nbvar(ws_zoh, :B̄), 2))...;
         Δt = notebook_setting(L15D_LAB, "Δt"), method = :zoh)[1]
@@ -1243,25 +1290,27 @@ function check_l15d_lab()
         number_train = 8,
         t_final = 120.0,
         Δt = 0.5,
-        x₀ = [8.0, 0.4, 20.0, 6.0, 0.0, 1.0, 0.5],
+        s₀ = [8.0, 0.4, 20.0, 6.0, 0.0, 1.0, 0.5],
         F_max_range = (0.05, 0.3),
         Glc_min_range = (2.0, 6.0),
         Glc_max_range = (12.0, 18.0),
         legs_order = 4,
         δ = 1e-3,
         discretization = :zoh,
+        noise_cv = 0.02,
+        warmup = 24.0,
     )
     ws_changed = run_notebook(L15D_LAB; settings = changed, extra = L15D_SOLUTION, render = true)
     @test nbvar(ws_changed, :model).discretization == changed.discretization
     runs_changed = nbvar(ws_changed, :runs)
     @test length(runs_changed) == changed.number_of_runs
-    @test size(runs_changed[1].x) == (round(Int, changed.t_final / changed.Δt) + 1, length(changed.x₀))
-    @test runs_changed[1].x[1, :] == changed.x₀
+    @test size(runs_changed[1].s) == (round(Int, changed.t_final / changed.Δt) + 1, length(changed.s₀))
+    @test runs_changed[1].s[1, :] == changed.s₀
     @test size(nbvar(ws_changed, :model).Ā, 1) == changed.legs_order * size(nbvar(ws_changed, :model).B̄, 2)
     @test length(nbvar(ws_changed, :test)) == changed.number_of_runs - changed.number_train
 
     # glucose that starts below Glc_min starts the pump at time zero (codex finding 6) -
-    low = run_notebook(L15D_LAB; settings = (x₀ = [10.0, 0.3, 0.5, 8.0, 0.0, 0.0, 0.0], number_of_runs = 4, number_train = 2, t_final = 24.0),
+    low = run_notebook(L15D_LAB; settings = (s₀ = [10.0, 0.3, 0.5, 8.0, 0.0, 0.0, 0.0], number_of_runs = 4, number_train = 2, t_final = 24.0, warmup = 0.0),
         extra = L15D_SOLUTION)
     @test all(r -> r.pump[1] > 0, nbvar(low, :runs))
 
@@ -1279,5 +1328,122 @@ end
 @meeting "L15d" begin
     @testset "L15d lab" begin
         Base.invokelatest(check_l15d_lab)
+    end
+end
+
+# -- L15d: the advanced notebook on the bioreactor model --------------------------------------- #
+
+const L15D_ADVANCED = joinpath(L15D_ROOT, "CHEME-5800-L15d-Advanced-FedBatchBioreactorModel-Fall-2026.ipynb")
+
+"""Read the value of `name = value;`, a constant local to the cell `id` of the advanced notebook."""
+function advanced_constant(id::String, name::String)
+    cell = only(filter(c -> get(c, "id", "") == id, JSON.parsefile(L15D_ADVANCED)["cells"]))
+    found = match(Regex("\\b$(name) = ([^;]*);"), join(cell["source"]))
+    @assert found !== nothing "no constant $(name) in cell $(id)"
+    return eval(Meta.parse(found.captures[1]))
+end
+
+"""The checks of the advanced notebook: it runs and renders, with the default and with changed settings."""
+function check_l15d_advanced()
+    ws = run_notebook(L15D_ADVANCED; render = true)
+    Base.invokelatest(check_l15d_advanced_model, ws)
+
+    # the notebook runs and renders with every setting changed -
+    changed = (t_final = 240.0, Δt = 2.0, s₀ = [12.0, 0.4, 20.0, 6.0, 0.0, 0.0, 0.0], F_max = 0.2, Glc_min = 4.0, Glc_max = 15.0)
+    ws_changed = run_notebook(L15D_ADVANCED; settings = changed, render = true)
+    baseline_changed = nbvar(ws_changed, :baseline)
+    @test size(baseline_changed.s) == (round(Int, changed.t_final / changed.Δt) + 1, length(changed.s₀))
+    @test baseline_changed.s[1, :] == changed.s₀
+end
+
+"""The model facts that the questions and takeaways of the advanced notebook rest on, run in the latest world."""
+function check_l15d_advanced_model(ws::Module)
+    build = nbvar(ws, :build_parameters)
+    sim = nbvar(ws, :simulate)
+    s₀ = nbvar(ws, :s₀)
+    t_final = nbvar(ws, :t_final)
+    Δt = nbvar(ws, :Δt)
+    policy = (F_max = nbvar(ws, :F_max), Glc_min = nbvar(ws, :Glc_min), Glc_max = nbvar(ws, :Glc_max))
+    baseline = nbvar(ws, :baseline)
+    (cells, glucose, glutamine, titer) = (2, 3, 4, 5) # the entries of the state
+    run_with(p) = sim(p; s₀ = s₀, t_final = t_final, Δt_save = Δt)
+    function changed_run(field::Symbol, value)
+        p = build(; policy...)
+        setproperty!(p, field, value)
+        return (p, run_with(p))
+    end
+
+    # the baseline run follows the settings, and the pump starts during it -
+    @test size(baseline.s) == (round(Int, t_final / Δt) + 1, length(s₀))
+    @test baseline.s[1, :] == s₀
+    @test any(baseline.pump .> 0)
+
+    # the cells peak before the end while glucose and glutamine are left: both limitation terms exceed one half -
+    p = build(; policy...)
+    k = argmax(baseline.s[:, cells])
+    @test k < size(baseline.s, 1)
+    @test baseline.s[k, glucose] > p.K_glc
+    @test baseline.s[k, glutamine] > p.K_gln
+
+    # the pump stops when glucose rises above Glc_max -
+    p = build(; policy...)
+    r = run_with(p)
+    after = r.t .> p.switch_times[1]
+    @test maximum(r.s[after, glucose]) <= policy.Glc_max + 1e-3
+
+    # runs with the same Glc_min are the same until the pump first starts, whatever F_max and Glc_max are -
+    p_other = build(F_max = 3 * policy.F_max, Glc_min = policy.Glc_min, Glc_max = 1.5 * policy.Glc_max)
+    r_other = run_with(p_other)
+    before = r.t .< p.switch_times[1]
+    @test r_other.s[before, :] ≈ r.s[before, :]
+    @test p_other.switch_times[1] ≈ p.switch_times[1]
+
+    # a larger Glc_min starts the pump earlier -
+    first_starts = Float64[]
+    for Glc_min in [policy.Glc_min - 1.0, policy.Glc_min, policy.Glc_min + 1.0]
+        q = build(F_max = policy.F_max, Glc_min = Glc_min, Glc_max = policy.Glc_max)
+        run_with(q)
+        push!(first_starts, q.switch_times[1])
+    end
+    @test issorted(first_starts, rev = true)
+
+    # a faster or slower pump barely changes the final titer -
+    barely = 0.02 # a relative change in the final titer below two percent
+    for factor in [1 / 3, 3.0]
+        (q, r_pump) = changed_run(:F_max, factor * policy.F_max)
+        @test abs(r_pump.s[end, titer] / baseline.s[end, titer] - 1) < barely
+    end
+
+    # a larger μ_max or inhibition constant gives a higher peak of the cells and more antibody;
+    # a smaller inhibition constant gives a later peak -
+    for (field, cell, name) in [(:μ_max, "growth-plot", "values"), (:KI_lac, "inhibition-plot", "lac_values"), (:KI_amm, "inhibition-plot", "amm_values")]
+        values = advanced_constant(cell, name)
+        @test issorted(values)
+        @test getproperty(build(; policy...), field) in values
+        runs = [last(changed_run(field, v)) for v in values]
+        @test issorted([maximum(r.s[:, cells]) for r in runs])
+        @test issorted([r.s[end, titer] for r in runs])
+        if field != :μ_max
+            @test issorted([argmax(r.s[:, cells]) for r in runs], rev = true)
+        end
+    end
+
+    # a larger lactate yield lowers the final titer -
+    lac_values = advanced_constant("yields-plot", "lac_values")
+    @test issorted(lac_values)
+    @test issorted([last(changed_run(:Y_lac_glc, v)).s[end, titer] for v in lac_values], rev = true)
+
+    # the largest biomass yield on glucose lowers the final titer: the pump never starts, and glutamine runs out -
+    cell_values = advanced_constant("yields-plot", "cell_values")
+    @test build(; policy...).Y_X_glc in cell_values
+    (q, r_yield) = changed_run(:Y_X_glc, maximum(cell_values))
+    @test isempty(q.switch_times)
+    @test minimum(r_yield.s[:, glutamine]) < q.K_gln
+    @test r_yield.s[end, titer] < baseline.s[end, titer]
+end
+
+@meeting "L15d" begin
+    @testset "L15d bioreactor model" begin
+        Base.invokelatest(check_l15d_advanced)
     end
 end

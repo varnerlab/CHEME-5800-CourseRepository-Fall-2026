@@ -15,6 +15,7 @@ supporting_notebooks = [
   "L15a/CHEME-5800-L15a-Example-ExplicitMethods-Fall-2026.ipynb",
   "L15a/CHEME-5800-L15a-Advanced-Derivation-EulerErrorAndStability-Fall-2026.ipynb",
   "L15c/CHEME-5800-L15c-Example-TwoChannelForecast-Fall-2026.ipynb",
+  "L15d/CHEME-5800-L15d-Advanced-FedBatchBioreactorModel-Fall-2026.ipynb",
 ]
 datasets = [
   "L15a/figs/Fig-Euler-Steps/Fig-Euler-Steps.svg",
