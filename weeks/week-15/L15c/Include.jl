@@ -44,9 +44,8 @@ end
 # legs, rollout, and fit_readout! for the LegS model.
 
 using LinearAlgebra # matrix products and transposes
-using Statistics # mean and cor for the forecast errors
+using Statistics # mean for the forecast errors
 using Random # the seeded noise of the signal
 using Test # assertions in the meeting validation suite
 using Plots # the signal, the forecasts, and plot themes
 using Colors: RGBA # translucent plot panels
-using PrettyTables # the table of forecast errors

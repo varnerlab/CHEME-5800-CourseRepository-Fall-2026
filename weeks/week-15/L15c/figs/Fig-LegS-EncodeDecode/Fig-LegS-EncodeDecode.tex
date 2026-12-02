@@ -1,0 +1,94 @@
+% L15c figure: one encoding of the past inputs, many outputs.
+%
+% The state equation, with A and B fixed, encodes the past inputs u_1, ..., u_k
+% into the h = 4 states of the hidden state x_k (blue boxes). The output matrix C,
+% fit to data by ridge regression (red), decodes the hidden state into the
+% output y_k we choose: a recall of a past input, a forecast of a later input, or
+% another signal, such as the growth rate of AAPL from the growth rate of SPY.
+% Each choice of output gets its own fit of C. The wide-narrow-wide shape follows
+% the CHEME 5820 autoencoder figure.
+%
+% Drawn on December 2, 2026 with the palette and build of Fig-LegS-Model: blue
+% for the fixed model and its hidden state, red for the part that is fit to
+% data. The notebook SVG carries a dark palette added by theme_svg.py; keep new
+% colors in that script's mapping when changing the palette here.
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{amsmath}
+\usepackage[no-math]{fontspec}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{\setsansfont{TeX Gyre Heros}}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta}
+
+% Ink draws the inputs and the labels, blue draws the encoding and the hidden
+% state, red draws the decoding by the output matrix, gray draws the notes, and
+% light gray draws the frames.
+\definecolor{vnink}{HTML}{202124}
+\definecolor{gdblue}{HTML}{0091FF}
+\definecolor{evred}{HTML}{D93025}
+\definecolor{gdgray}{HTML}{6D7278}
+\definecolor{gdlight}{HTML}{C8CCD0}
+
+\tikzset{
+  lab/.style={text=vnink, font=\small},
+  bluelab/.style={text=gdblue, font=\small},
+  redlab/.style={text=evred, font=\small},
+  note/.style={text=gdgray, font=\scriptsize},
+  frame/.style={draw=gdlight, line width=0.6pt, rounded corners=3pt},
+  state/.style={draw=gdblue, line width=0.9pt, rounded corners=3pt, text=vnink,
+    font=\small, minimum width=1.95cm, minimum height=0.44cm, inner sep=1pt},
+  output/.style={draw=gdlight, line width=0.6pt, rounded corners=3pt, text=vnink,
+    minimum width=4.5cm, minimum height=0.84cm, align=center, inner sep=2pt},
+  flow/.style={-{Stealth[length=2.2mm]}, line width=0.8pt},
+}
+
+\begin{document}
+\begin{tikzpicture}
+% sizes (cm): the input plot width and height, the inset of the samples from
+% the plot frame, the y scale of the samples, the center of the hidden-state
+% boxes, and the left edge of the output boxes -
+\def\pw{2.8}\def\ph{2.8}\def\pin{0.15}\def\ys{0.8}\def\cx{6.95}\def\ox{11.1}
+
+% the input plot -
+\draw[frame] (0, -0.5*\ph) rectangle ++(\pw, \ph);
+
+% the two funnels, each with an arrow, stopping short of the boxes they meet -
+\fill[gdblue, opacity=0.07] (\pw+0.15, -0.5*\ph) -- (\pw+0.15, 0.5*\ph) -- (\cx-1.1, 1.08) -- (\cx-1.1, -1.08) -- cycle;
+\fill[evred, opacity=0.06] (\cx+1.1, -1.08) -- (\cx+1.1, 1.08) -- (\ox-0.15, 0.5*\ph) -- (\ox-0.15, -0.5*\ph) -- cycle;
+\draw[flow, draw=gdblue] (\pw+0.35, 0) -- (\cx-1.3, 0);
+\draw[flow, draw=evred] (\cx+1.3, 0) -- (\ox-0.35, 0);
+
+% the past inputs: 17 samples of one wave, from step k - 16 to step k -
+\draw[gdlight, line width=0.5pt, domain=-4:0, samples=100, smooth]
+  plot ({\pin+(\pw-2*\pin)*(\x+4)/4}, {\ys*sin(deg(1.25*\x+9))});
+\foreach \j in {0,...,16} {
+  \pgfmathsetmacro{\xx}{-4+\j/4}
+  \fill[vnink] ({\pin+(\pw-2*\pin)*(\xx+4)/4}, {\ys*sin(deg(1.25*\xx+9))}) circle (0.045);
+}
+
+% the hidden state: four states, one box each -
+\foreach \i in {1,...,4} {
+  \node[state] at (\cx, {0.81 - (\i-1)*0.54}) {$x_{k,\i}$};
+}
+
+% the outputs we can choose -
+\node[output] at (\ox+2.25, 0.98) {{\footnotesize\textbf{recall} a past input}\\[-1pt]{\footnotesize$y_{k}=u_{k-\tau}$}};
+\node[output] at (\ox+2.25, 0) {{\footnotesize\textbf{forecast} a later input}\\[-1pt]{\footnotesize$y_{k}=u_{k+\tau}$}};
+\node[output] at (\ox+2.25, -0.98) {{\footnotesize\textbf{predict} another signal}\\[-1pt]{\footnotesize$u_{k}$, $y_{k}$: SPY, AAPL growth rates}};
+
+% the titles, and what each step does -
+\node[lab, anchor=base] at (0.5*\pw, 0.5*\ph+0.25) {past inputs $u_{1},\dots,u_{k}$};
+\node[lab, anchor=base] at (\cx, 0.5*\ph+0.25) {hidden state $\mathbf{x}_{k}$};
+\node[lab, anchor=base] at (\ox+2.25, 0.5*\ph+0.25) {output $y_{k}$ we choose};
+\node[bluelab, anchor=south] at ({0.5*(\pw+\cx-1.1)}, 0.12) {encode};
+\node[redlab, anchor=south] at ({0.5*(\cx+1.1+\ox)}, 0.12) {decode};
+\node[note, anchor=north, align=center] at ({0.5*(\pw+\cx-1.1)}, -0.17) {state equation\\$\mathbf{A}$, $\mathbf{B}$ fixed};
+\node[note, anchor=north, align=center] at ({0.5*(\cx+1.1+\ox)}, -0.17) {output matrix $\mathbf{C}$\\fit to data};
+
+% the notes under each part -
+\node[note, anchor=base] at (\pin, -0.5*\ph-0.42) {$k-16$};
+\node[note, anchor=base] at (0.5*\pw, -0.5*\ph-0.42) {step};
+\node[note, anchor=base] at (\pw-\pin, -0.5*\ph-0.42) {$k$};
+\node[note, anchor=base] at (\cx, -0.5*\ph-0.42) {$h=4$ states};
+\node[note, anchor=base] at (\ox+2.25, -0.5*\ph-0.42) {one fit of $\mathbf{C}$ for each choice};
+\end{tikzpicture}
+\end{document}

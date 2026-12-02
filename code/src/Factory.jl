@@ -1824,9 +1824,9 @@ end
     build(modeltype::Type{MyMimoLegSHippoModel}, data::NamedTuple) -> MyMimoLegSHippoModel
 
 Build a structured state space model with one HiPPO-LegS filter per input channel. The function
-builds the block-diagonal continuous matrices with [`legs`](@ref), and discretizes them with the
-bilinear discretization of [`discretize`](@ref). The readout `C` and the starting hidden state `x₀`
-start at zero.
+builds the block-diagonal continuous matrices with [`legs`](@ref), and discretizes them with
+[`discretize`](@ref), by the bilinear discretization (the default, as in S4) or the zero-order hold.
+The readout `C` and the starting hidden state `x₀` start at zero.
 
 ### Arguments
 - `modeltype::Type{MyMimoLegSHippoModel}`: the type of model to build.
@@ -1835,13 +1835,16 @@ start at zero.
     - `d_in::Int64`: the number of input channels (at least one).
     - `d_out::Int64`: the number of output channels (at least one).
     - `Δt::Float64`: the time step of the discretization (positive).
+    - `discretization::Symbol` (optional): `:bilinear`, the bilinear discretization (the default), or
+      `:zoh`, the zero-order hold.
 
 ### Returns
 A `MyMimoLegSHippoModel` with `A`, `B`, `Ā`, and `B̄` set, and a zero readout `C` and starting state `x₀`.
 
 ### Example
 ```julia
-model = build(MyMimoLegSHippoModel, (h = 64, d_in = 2, d_out = 2, Δt = 1.0));
+model = build(MyMimoLegSHippoModel, (h = 64, d_in = 2, d_out = 2, Δt = 1.0)); # the bilinear discretization
+model = build(MyMimoLegSHippoModel, (h = 64, d_in = 2, d_out = 2, Δt = 1.0, discretization = :zoh)); # the zero-order hold
 ```
 """
 function build(modeltype::Type{MyMimoLegSHippoModel}, data::NamedTuple)::MyMimoLegSHippoModel
@@ -1853,6 +1856,12 @@ function build(modeltype::Type{MyMimoLegSHippoModel}, data::NamedTuple)::MyMimoL
     Δt = float(data.Δt); # time step of the discretization
     H = h * d_in; # number of entries of the hidden state
 
+    # the discretization: the bilinear discretization unless the settings name another -
+    discretization = :bilinear; # the default, the discretization of S4
+    if haskey(data, :discretization) # the settings name a discretization
+        discretization = data.discretization;
+    end
+
     # check the settings -
     if (h < 1) || (d_in < 1) || (d_out < 1) # every size must be at least one
         throw(ArgumentError("h, d_in, and d_out must each be at least 1"));
@@ -1860,10 +1869,13 @@ function build(modeltype::Type{MyMimoLegSHippoModel}, data::NamedTuple)::MyMimoL
     if Δt <= 0.0 # the step must be positive
         throw(ArgumentError("Δt must be positive"));
     end
+    if (discretization != :bilinear) && (discretization != :zoh) # only the two discretizations of the lecture
+        throw(ArgumentError("discretization must be :bilinear or :zoh"));
+    end
 
-    # the continuous matrices, and their bilinear discretization -
+    # the continuous matrices, and their discretization -
     (A, B) = legs(h, d_in); # one LegS block per input channel (StructuredStateSpace.jl)
-    (Ā, B̄) = discretize(A, B; Δt = Δt, method = :bilinear); # the bilinear discretization (GeneNetworks.jl)
+    (Ā, B̄) = discretize(A, B; Δt = Δt, method = discretization); # the bilinear discretization or the zero-order hold (GeneNetworks.jl)
 
     # build and fill the model -
     model = MyMimoLegSHippoModel(); # an empty model
@@ -1871,6 +1883,7 @@ function build(modeltype::Type{MyMimoLegSHippoModel}, data::NamedTuple)::MyMimoL
     model.d_in = d_in; # number of input channels
     model.d_out = d_out; # number of output channels
     model.Δt = Δt; # time step
+    model.discretization = discretization; # :bilinear or :zoh
     model.A = A; # continuous state matrix
     model.B = B; # continuous input matrix
     model.Ā = Ā; # discrete state matrix

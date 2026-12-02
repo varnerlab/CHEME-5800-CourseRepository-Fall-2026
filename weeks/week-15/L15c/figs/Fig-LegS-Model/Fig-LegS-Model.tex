@@ -1,11 +1,11 @@
 % L15c figure: a structured state space model with one HiPPO-LegS filter per
-% input channel and a shared readout.
+% input channel and a shared output matrix.
 %
 % Each input channel u_{k,j} drives its own LegS filter, which keeps h hidden
 % states. The filters do not exchange information: the state matrix is block
-% diagonal. The readout C reads the hidden states of every filter and returns
-% the output y-hat_k. The filters are frozen (gray label); only the readout is
-% fit to data, by ridge regression (red).
+% diagonal. The output matrix C reads the hidden states of every filter and
+% returns the predicted output y-hat_k. The filters are frozen (gray label);
+% only the output matrix is fit to data, by ridge regression (red).
 %
 % Drawn on November 27, 2026 with the palette and build of the L15a figures.
 % The notebook SVG carries a dark palette added by theme_svg.py; keep new colors
@@ -18,7 +18,7 @@
 \usetikzlibrary{arrows.meta, positioning, calc, fit}
 
 % Ink and gray draw the inputs and the frozen filters, blue draws the hidden
-% states, and red draws the readout that is fit to data.
+% states, and red draws the output matrix that is fit to data.
 \definecolor{vnink}{HTML}{202124}
 \definecolor{gdblue}{HTML}{0091FF}
 \definecolor{evred}{HTML}{D93025}
@@ -66,12 +66,12 @@
 \node[graylab, anchor=south] at (frozen.north) {frozen: $\bar{\mathbf{A}}$ and $\bar{\mathbf{B}}$ come from LegS};
 \node[bluelab, anchor=north] at (frozen.south) {hidden state $\vx_{k}$, with $H = h\,d_{\mathrm{in}}$ entries};
 
-% the readout, which reads every filter; its height matches the dashed group (filter tops and bottoms plus 7 pt) -
-\node[readout, minimum height=5.69cm] (C) at (5.6, 0.125) {readout\\[2pt] $\mathbf{C}$\\[2pt] $d_{\mathrm{out}}\times H$};
+% the output matrix, which reads every filter; its height matches the dashed group (filter tops and bottoms plus 7 pt) -
+\node[readout, minimum height=5.69cm] (C) at (5.6, 0.125) {output\\matrix\\[2pt] $\mathbf{C}$\\[2pt] $d_{\mathrm{out}}\times H$};
 \foreach \f in {f1, f2, f3} {
   \draw[flow] (\f.east) -- (\f.east -| C.west);
 }
-\node[redlab, anchor=south] at (C.north) {fit by ridge regression};  % the same height as the frozen label: the readout box spans the dashed group
+\node[redlab, anchor=south] at (C.north) {fit by ridge regression};  % the same height as the frozen label: the output matrix box spans the dashed group
 
 % the output -
 \draw[flow] (C.east) -- ++(1.4, 0) node[text=vnink, font=\small, anchor=west] {$\hat{\mathbf{y}}_{k} = \mathbf{C}\,\vx_{k}$};

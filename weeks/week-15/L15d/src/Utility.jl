@@ -112,11 +112,11 @@ end
 
 Run the emulator on its own predictions. Starting from the scaled state `x_start`, each step builds
 the input row from the predicted state, steps the hidden state with `Ā` and `B̄`, and predicts the
-next state with the readout `C`. Only the starting state comes from the run. The feed policy and
+next state with the output matrix `C`. Only the starting state comes from the run. The feed policy and
 the pump fractions are known inputs.
 
 ### Arguments
-- `model`: the emulator, with its readout `C` fit.
+- `model`: the emulator, with its output matrix `C` fit.
 - `x_start::Vector{Float64}`: the scaled state at the start of the run.
 - `policy::Vector{Float64}`: the scaled feed policy of the run.
 - `pump::Vector{Float64}`: the pump fraction of each step.

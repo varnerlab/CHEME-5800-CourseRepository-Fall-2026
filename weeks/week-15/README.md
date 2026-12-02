@@ -6,7 +6,7 @@ with a library solver on gene circuits and tests the Euler step limit.
 
 The second half of the week builds structured state space models. The L15c lecture
 introduces the HiPPO-LegS model, its multi-input form, and the ridge regression
-fit of its readout. The example forecasts a two-channel signal, and the lab fits
+fit of its output matrix. The example forecasts a two-channel signal, and the lab fits
 an emulator of a fed-batch bioreactor to simulated runs.
 
 | Session | Schedule | Repository disposition |
@@ -14,7 +14,7 @@ an emulator of a fed-batch bioreactor to simulated runs.
 | L15a | Initial value problems and explicit methods | [Lecture](L15a/CHEME-5800-L15a-Lecture-InitialValueProblems-Fall-2026.ipynb) · [Example](L15a/CHEME-5800-L15a-Example-ExplicitMethods-Fall-2026.ipynb) · [Error and stability derivation](L15a/CHEME-5800-L15a-Advanced-Derivation-EulerErrorAndStability-Fall-2026.ipynb) |
 | L15b | Follow a gene circuit with a library solver, implement explicit Euler, and compare it with RK4 | [Lab](L15b/CHEME-5800-L15b-Lab-ExplicitMethods-Fall-2026.ipynb) |
 | L15c | Structured state space models | [Lecture](L15c/CHEME-5800-L15c-Lecture-StructuredStateSpaceModels-Fall-2026.ipynb) · [Example](L15c/CHEME-5800-L15c-Example-TwoChannelForecast-Fall-2026.ipynb) |
-| L15d | Implement the bilinear discretization and the readout fit, and emulate a fed-batch bioreactor | [Lab](L15d/CHEME-5800-L15d-Lab-BioreactorEmulator-Fall-2026.ipynb) |
+| L15d | Implement the bilinear discretization and the zero-order hold, fit the output matrix by ridge regression, and emulate a fed-batch bioreactor | [Lab](L15d/CHEME-5800-L15d-Lab-BioreactorEmulator-Fall-2026.ipynb) |
 
 The three-gene model is adapted from the 2024 Lab 9b source. The maintained-solver
 comparisons use `OrdinaryDiffEq.Tsit5` through the shared root environment. The L15c

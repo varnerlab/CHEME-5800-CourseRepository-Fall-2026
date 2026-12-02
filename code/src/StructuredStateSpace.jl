@@ -10,9 +10,10 @@
 #
 #   a_ik = −sqrt((2i − 1)(2k − 1)) if i > k,   a_ii = −i,   a_ik = 0 if i < k,   b_i = sqrt(2i − 1)
 #
-# build(...) in Factory.jl discretizes the model with the bilinear discretization (discretize in
-# GeneNetworks.jl). The discrete model steps x_k = Ā x_{k-1} + B̄ u_k, and the readout C maps the
-# hidden state to the output, ŷ_k = C x_k. Only C is fit to data.
+# build(...) in Factory.jl discretizes the model with the bilinear discretization (the default, as
+# in S4) or the zero-order hold (discretize in GeneNetworks.jl). The discrete model steps
+# x_k = Ā x_{k-1} + B̄ u_k, and the readout C maps the hidden state to the output, ŷ_k = C x_k.
+# Only C is fit to data.
 #
 # Functions in this file:
 #   legs(...)          the continuous LegS state and input matrices, one block per input channel

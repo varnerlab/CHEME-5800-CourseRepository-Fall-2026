@@ -1653,14 +1653,16 @@ state has `H = h ⋅ d_in` entries. The model steps the recursion
 
     x_k = Ā x_{k-1} + B̄ u_k,    ŷ_k = C x_k,    k = 1, 2, …, T
 
-where `Ā` and `B̄` are the bilinear discretization of the continuous matrices `A` and `B` at the
-step `Δt`. The matrices `A`, `B`, `Ā`, and `B̄` stay fixed. Training changes only the readout `C`.
+where `Ā` and `B̄` come from the continuous matrices `A` and `B` at the step `Δt`, by the bilinear
+discretization or the zero-order hold. The matrices `A`, `B`, `Ā`, and `B̄` stay fixed. Training
+changes only the readout `C`.
 
 ### Fields
 - `h::Int64`: the LegS order of each input channel, the number of hidden states it keeps.
 - `d_in::Int64`: the number of input channels.
 - `d_out::Int64`: the number of output channels.
 - `Δt::Float64`: the time step of the discretization.
+- `discretization::Symbol`: `:bilinear`, the bilinear discretization, or `:zoh`, the zero-order hold.
 - `A::Matrix{Float64}`: the continuous state matrix, size `(H, H)`, block diagonal with one LegS block per channel.
 - `B::Matrix{Float64}`: the continuous input matrix, size `(H, d_in)`.
 - `Ā::Matrix{Float64}`: the discrete state matrix, size `(H, H)`.
@@ -1670,6 +1672,7 @@ step `Δt`. The matrices `A`, `B`, `Ā`, and `B̄` stay fixed. Training changes 
 
 ### How to create one
 Call `build(MyMimoLegSHippoModel, (h = 64, d_in = 2, d_out = 2, Δt = 1.0))`, defined in Factory.jl.
+Add `discretization = :zoh` to the settings for the zero-order hold.
 """
 mutable struct MyMimoLegSHippoModel
 
@@ -1678,6 +1681,7 @@ mutable struct MyMimoLegSHippoModel
     d_in::Int64 # number of input channels
     d_out::Int64 # number of output channels
     Δt::Float64 # time step of the discretization
+    discretization::Symbol # :bilinear, the bilinear discretization, or :zoh, the zero-order hold
 
     # the continuous and discrete state and input matrices -
     A::Matrix{Float64} # continuous state matrix (H × H)

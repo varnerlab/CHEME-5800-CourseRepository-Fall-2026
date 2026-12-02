@@ -1,4 +1,4 @@
-# L15d: the bilinear discretization and the ridge regression fit of the readout.
+# L15d: the bilinear discretization, the zero-order hold, and the ridge regression fit of the output matrix.
 #
 # Students complete the TODOs in src/Compute.jl. The reference implementation, with every TODO
 # answered, is src/Compute-solution.jl. Each TODO says what to write, and the Hint under it gives
@@ -9,47 +9,55 @@
 # up your changes.
 module L15dEmulator
 
-using LinearAlgebra # I, the identity matrix of any size, and the backslash solve
+using LinearAlgebra # I, the identity matrix of any size, the backslash solve, and exp, the matrix exponential
 
 # the two functions that the notebook calls -
 export mydiscretize, myfit;
 
 """
-    mydiscretize(A::Matrix{Float64}, B::Matrix{Float64}, Δt::Float64) -> Tuple{Matrix{Float64}, Matrix{Float64}}
+    mydiscretize(A::Matrix{Float64}, B::Matrix{Float64}, Δt::Float64, method::Symbol) -> Tuple{Matrix{Float64}, Matrix{Float64}}
 
-The bilinear discretization of the model `dx/dt = A x + B u` at the step `Δt`. The discrete model
-steps `x_k = Ā x_{k-1} + B̄ u_k`, with
+The discretization of the model `dx/dt = A x + B u` at the step `Δt`, by the bilinear discretization
+(`method = :bilinear`) or the zero-order hold (`method = :zoh`). The discrete model steps
+`x_k = Ā x_{k-1} + B̄ u_k`. The bilinear discretization gives
 
     Ā = (I − (Δt/2) A)⁻¹ (I + (Δt/2) A),    B̄ = (I − (Δt/2) A)⁻¹ Δt B
 
-where `I` is the identity matrix of the size of `A`. The function solves linear systems with the
-matrix `I − (Δt/2) A`; it does not form its inverse.
+and the zero-order hold gives
+
+    Ā = e^(A Δt),    B̄ = A⁻¹ (e^(A Δt) − I) B
+
+where `I` is the identity matrix of the size of `A`, and `e^(A Δt)` is the matrix exponential. The
+function solves linear systems with the matrices `I − (Δt/2) A` and `A`; it does not form their
+inverses.
 
 ### Arguments
-- `A::Matrix{Float64}`: the continuous state matrix, `n × n`.
+- `A::Matrix{Float64}`: the continuous state matrix, `n × n`. The zero-order hold needs an invertible `A`.
 - `B::Matrix{Float64}`: the continuous input matrix, `n × d`.
 - `Δt::Float64`: the step, a positive number.
+- `method::Symbol`: `:bilinear` for the bilinear discretization, or `:zoh` for the zero-order hold.
 
 ### Returns
 The tuple `(Ā, B̄)`: `Ā` is `n × n`, and `B̄` is `n × d`.
 
 ### Errors
-Throws an `ArgumentError` if `A` is not square, if `B` does not have one row per row of `A`, or if
-`Δt` is not positive.
+Throws an `ArgumentError` if `A` is not square, if `B` does not have one row per row of `A`, if
+`Δt` is not positive, or if `method` is not `:bilinear` or `:zoh`.
 
 ### Steps
 1. Check the arguments (supplied).
 2. Make the identity matrix of the size of `A` (TODO).
-3. Make the matrices `I − (Δt/2) A` and `I + (Δt/2) A` (TODO).
-4. Solve for `Ā` and `B̄` (TODO).
+3. For the bilinear discretization, make the matrices `I − (Δt/2) A` and `I + (Δt/2) A`, and solve for `Ā` and `B̄` (TODO).
+4. For the zero-order hold, compute `Ā` with the matrix exponential, and solve for `B̄` (TODO).
 5. Return `Ā` and `B̄` (TODO).
 
 ### Example
 ```julia
-(Ā, B̄) = L15dEmulator.mydiscretize(A, B, 1.0);
+(Ā, B̄) = L15dEmulator.mydiscretize(A, B, 1.0, :bilinear); # the bilinear discretization
+(Ā, B̄) = L15dEmulator.mydiscretize(A, B, 1.0, :zoh); # the zero-order hold
 ```
 """
-function mydiscretize(A::Matrix{Float64}, B::Matrix{Float64}, Δt::Float64)::Tuple{Matrix{Float64}, Matrix{Float64}}
+function mydiscretize(A::Matrix{Float64}, B::Matrix{Float64}, Δt::Float64, method::Symbol)::Tuple{Matrix{Float64}, Matrix{Float64}}
 
     # Step 1: check the arguments (supplied) -
     # A must be square -
@@ -67,18 +75,33 @@ function mydiscretize(A::Matrix{Float64}, B::Matrix{Float64}, Δt::Float64)::Tup
         throw(ArgumentError("the step Δt must be finite and positive"));
     end
 
+    # the method must be one of the two discretizations -
+    if (method != :bilinear) && (method != :zoh) # any other symbol
+        throw(ArgumentError("the method must be :bilinear or :zoh"));
+    end
+
     # Step 2: the identity matrix of the size of A -
     n = size(A, 1); # the number of states
     # TODO: store the n × n identity matrix in identity.
     # Hint: Matrix{Float64}(I, n, n) makes an n × n identity matrix of Float64 numbers.
 
-    # Step 3: the matrices on the left and the right of the bilinear discretization -
-    # TODO: store I − (Δt/2) A in left, and I + (Δt/2) A in right.
-    # Hint: a number times a matrix is written (Δt / 2) * A, and matrices of the same size add and subtract with + and -.
+    # Step 3: the bilinear discretization: solve left ⋅ Ā = right and left ⋅ B̄ = Δt ⋅ B -
+    if method == :bilinear # the bilinear discretization
+        # TODO: store I − (Δt/2) A in left, and I + (Δt/2) A in right.
+        # Hint: a number times a matrix is written (Δt / 2) * A, and matrices of the same size add and subtract with + and -.
 
-    # Step 4: solve left ⋅ Ā = right and left ⋅ B̄ = Δt ⋅ B -
-    # TODO: store the solution of left ⋅ Ā = right in Ā, and the solution of left ⋅ B̄ = Δt ⋅ B in B̄.
-    # Hint: M \ N solves the linear system M ⋅ Z = N for Z, without forming the inverse of M.
+        # TODO: store the solution of left ⋅ Ā = right in Ā, and the solution of left ⋅ B̄ = Δt ⋅ B in B̄.
+        # Hint: M \ N solves the linear system M ⋅ Z = N for Z, without forming the inverse of M.
+    end
+
+    # Step 4: the zero-order hold: Ā = e^(A Δt), and solve A ⋅ B̄ = (Ā − I) B -
+    if method == :zoh # the zero-order hold
+        # TODO: store the matrix exponential e^(A Δt) in Ā.
+        # Hint: exp(M) is the matrix exponential of a square matrix M. The dotted exp.(M) takes the exponential of each entry, which is a different matrix.
+
+        # TODO: store the solution of A ⋅ B̄ = (Ā − I) B in B̄.
+        # Hint: use the backslash solve, as in Step 3, with the identity matrix from Step 2.
+    end
 
     # Step 5: return -
     # TODO: replace the error(...) line at the end of the function with a return of the tuple (Ā, B̄).
@@ -89,9 +112,9 @@ end
 """
     myfit(X::Matrix{Float64}, Y::Matrix{Float64}, δ::Float64) -> Matrix{Float64}
 
-The ridge regression fit of the readout `C`. The readout minimizes the sum of the squared errors
-`‖y_k − C x_k‖²` over the rows `k`, plus `δ` times the sum of the squared entries of `C`. Its
-minimizer solves the linear system
+The ridge regression fit of the output matrix `C`. The fit chooses the `C` that minimizes the sum of
+the squared errors `‖y_k − C x_k‖²` over the rows `k`, plus `δ` times the sum of the squared entries
+of `C`. That `C` solves the linear system
 
     (XᵀX + δ I) Cᵀ = XᵀY
 
@@ -100,11 +123,11 @@ it does not form an inverse.
 
 ### Arguments
 - `X::Matrix{Float64}`: the hidden states, one row per step: `T × H`.
-- `Y::Matrix{Float64}`: the targets, one row per step: `T × d_out`. Row `k` is the output wanted from row `k` of `X`.
+- `Y::Matrix{Float64}`: the outputs we want, one row per step: `T × d_out`. Row `k` is the output we want from row `k` of `X`.
 - `δ::Float64`: the regularization parameter, zero or larger.
 
 ### Returns
-The readout `C`, a `d_out × H` matrix.
+The output matrix `C`, a `d_out × H` matrix.
 
 ### Errors
 Throws an `ArgumentError` if `X` and `Y` have different numbers of rows, or if `δ` is negative.
@@ -124,7 +147,7 @@ C = L15dEmulator.myfit(X, Y, 1e-4);
 function myfit(X::Matrix{Float64}, Y::Matrix{Float64}, δ::Float64)::Matrix{Float64}
 
     # Step 1: check the arguments (supplied) -
-    # one target row per row of hidden states -
+    # one output row per row of hidden states -
     if size(X, 1) != size(Y, 1)
         throw(ArgumentError("X and Y must have the same number of rows"));
     end
@@ -147,7 +170,7 @@ function myfit(X::Matrix{Float64}, Y::Matrix{Float64}, δ::Float64)::Matrix{Floa
     # TODO: store the solution of G ⋅ Cᵀ = R in Cᵀ.
     # Hint: use the backslash solve, as in mydiscretize.
 
-    # Step 5: return the readout, d_out × H -
+    # Step 5: return the output matrix, d_out × H -
     # TODO: replace the error(...) line at the end of the function with a return of C, the transpose of Cᵀ.
     # Hint: Matrix(transpose(M)) makes the transpose of M as a plain matrix.
     error("Complete myfit in src/Compute.jl");

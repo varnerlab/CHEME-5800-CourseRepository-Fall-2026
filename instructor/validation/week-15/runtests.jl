@@ -812,6 +812,25 @@ function check_l15c_package()
     @test model.x₀ == zeros(2h)
     # the lecture: the slowest eigenvalue -1 maps to (1 - Δt/2)/(1 + Δt/2) -
     @test maximum(abs.(eigvals(model.Ā))) ≈ (1 - Δt / 2) / (1 + Δt / 2)
+    @test model.discretization == :bilinear # the default, as in S4
+
+    # build with the zero-order hold: the package discretization, and the slowest eigenvalue -1 maps to exp(-Δt) -
+    zoh = build(MyMimoLegSHippoModel, (h = h, d_in = 2, d_out = 3, Δt = Δt, discretization = :zoh))
+    (Ā_zoh, B̄_zoh) = discretize(A2, B2; Δt = Δt, method = :zoh)
+    @test zoh.discretization == :zoh
+    @test zoh.Ā ≈ Ā_zoh
+    @test zoh.B̄ ≈ B̄_zoh
+    @test maximum(abs.(eigvals(zoh.Ā))) ≈ exp(-Δt)
+    # the lecture: when h Δt > 2, the bilinear factor of the fastest mode is negative; the zero-order hold factor stays positive -
+    Δt_fast = 3 / h # a step with h Δt = 3
+    fast_bilinear = build(MyMimoLegSHippoModel, (h = h, d_in = 1, d_out = 1, Δt = Δt_fast))
+    fast_zoh = build(MyMimoLegSHippoModel, (h = h, d_in = 1, d_out = 1, Δt = Δt_fast, discretization = :zoh))
+    @test istril(fast_bilinear.Ā) && istril(fast_zoh.Ā) # lower triangular: the eigenvalues are the diagonal entries
+    @test diag(fast_bilinear.Ā) ≈ [(1 - i * Δt_fast / 2) / (1 + i * Δt_fast / 2) for i in 1:h]
+    @test diag(fast_zoh.Ā) ≈ [exp(-i * Δt_fast) for i in 1:h]
+    @test fast_bilinear.Ā[h, h] < 0
+    @test fast_zoh.Ā[h, h] > 0
+    @test_throws ArgumentError build(MyMimoLegSHippoModel, (h = 2, d_in = 1, d_out = 1, Δt = 1.0, discretization = :euler))
     @test_throws ArgumentError build(MyMimoLegSHippoModel, (h = 0, d_in = 1, d_out = 1, Δt = 1.0))
     @test_throws ArgumentError build(MyMimoLegSHippoModel, (h = 2, d_in = 1, d_out = 0, Δt = 1.0))
     @test_throws ArgumentError build(MyMimoLegSHippoModel, (h = 2, d_in = 1, d_out = 1, Δt = 0.0))
@@ -903,24 +922,70 @@ function notebook_setting(path::String, name::String)
     return eval(Meta.parse(found.captures[1]))
 end
 
-"""The test errors and noise floors of the L15c forecast, one entry per channel."""
+"""The test errors and noise floors of the L15c one-step forecast, one entry per channel."""
 function l15c_errors(ws::Module)
-    U = nbvar(ws, :U)
-    S = nbvar(ws, :S)
     Y = nbvar(ws, :Y)
     Ŷ = nbvar(ws, :Ŷ)
+    S_output = nbvar(ws, :S_output)
     number_train = nbvar(ws, :number_train)
-    horizon = Core.eval(ws, :horizon)
-    T = size(U, 1)
     test = (number_train + 1):size(Y, 1)
-    S_target = S[(1 + horizon):T, :]
     train = 1:number_train
     return (
         test = [sum(abs2, Y[test, j] - Ŷ[test, j]) / length(test) for j in 1:size(Y, 2)],
-        floor = [sum(abs2, Y[test, j] - S_target[test, j]) / length(test) for j in 1:size(Y, 2)],
+        floor = [sum(abs2, Y[test, j] - S_output[test, j]) / length(test) for j in 1:size(Y, 2)],
         train = [sum(abs2, Y[train, j] - Ŷ[train, j]) / length(train) for j in 1:size(Y, 2)],
-        train_floor = [sum(abs2, Y[train, j] - S_target[train, j]) / length(train) for j in 1:size(Y, 2)],
+        train_floor = [sum(abs2, Y[train, j] - S_output[train, j]) / length(train) for j in 1:size(Y, 2)],
     )
+end
+
+"""
+The errors of the L15c fed-back forecast, one entry per channel: against the noisy outputs, and
+against the noise-free signal over the whole test part, its first third, and its last third. Also
+the root mean square of the forecast itself over the first and the last third.
+"""
+function l15c_feedback(ws::Module)
+    Y = nbvar(ws, :Y)
+    S_output = nbvar(ws, :S_output)
+    Ŷ_feedback = nbvar(ws, :Ŷ_feedback)
+    test = (nbvar(ws, :number_train) + 1):size(Y, 1)
+    @test size(Ŷ_feedback) == (length(test), size(Y, 2))
+    third = length(test) ÷ 3
+    early = 1:third
+    late = (length(test) - third + 1):length(test)
+    E = S_output[test, :] - Ŷ_feedback
+    return (
+        test = [sum(abs2, Y[test, j] - Ŷ_feedback[:, j]) / length(test) for j in 1:size(Y, 2)],
+        signal = [sum(abs2, E[:, j]) / length(test) for j in 1:size(Y, 2)],
+        early = [sum(abs2, E[early, j]) / length(early) for j in 1:size(Y, 2)],
+        late = [sum(abs2, E[late, j]) / length(late) for j in 1:size(Y, 2)],
+        early_rms = [sqrt(sum(abs2, Ŷ_feedback[early, j]) / length(early)) for j in 1:size(Y, 2)],
+        late_rms = [sqrt(sum(abs2, Ŷ_feedback[late, j]) / length(late)) for j in 1:size(Y, 2)],
+    )
+end
+
+"""
+Recompute the L15c fed-back forecast from the training rows alone: refit the output matrix on them,
+then run the closed loop x_(k+1) = (Ā + B̄C) x_k from the state after the last training output.
+"""
+function check_l15c_feedback_recursion(ws::Module, δ::Float64)
+    model = nbvar(ws, :model)
+    X = nbvar(ws, :X)
+    Y = nbvar(ws, :Y)
+    Ŷ_feedback = nbvar(ws, :Ŷ_feedback)
+    number_train = nbvar(ws, :number_train)
+    # the output matrix depends only on the training rows -
+    reference = deepcopy(model)
+    fit_readout!(reference, X[1:number_train, :], Y[1:number_train, :]; δ = δ)
+    @test reference.C ≈ model.C
+    # every row of the forecast follows the closed loop, with no measured input after the training part -
+    closed_loop = model.Ā + model.B̄ * model.C
+    x = X[number_train + 1, :]
+    expected = zeros(size(Ŷ_feedback))
+    for n in 1:size(expected, 1)
+        expected[n, :] = model.C * x
+        x = closed_loop * x
+    end
+    @test Ŷ_feedback ≈ expected
 end
 
 """The L15c lecture and example checks, run in the latest world."""
@@ -936,28 +1001,54 @@ function check_l15c_example()
         end
     end
 
-    # the default settings, with every figure rendered: the test error is close to the noise floor -
+    # the default settings, with every figure rendered: the one-step test error is close to the noise floor -
     ws = run_notebook(L15C_EXAMPLE; render = true)
     errors = l15c_errors(ws)
     @test all(errors.test .<= 1.15 .* errors.floor)
-    # the order sweep falls toward the noise floor, then levels off -
-    sweep_errors = nbvar(ws, :sweep_errors)
-    sweep_orders = notebook_setting(L15C_EXAMPLE, "sweep_orders")
-    @test size(sweep_errors) == (length(sweep_orders), 2)
-    @test all(sweep_errors[end, :] .< sweep_errors[1, :])
-    @test all(sweep_errors[end, :] .<= 1.15 .* errors.floor)
+    @test nbvar(ws, :model).discretization == notebook_setting(L15C_EXAMPLE, "discretization")
+    # the fed-back forecast starts from the first test forecast of Task 2, with the output matrix of Task 2 -
+    noise_variance = notebook_setting(L15C_EXAMPLE, "noise_σ")^2
+    @test nbvar(ws, :Ŷ_feedback)[1, :] ≈ nbvar(ws, :Ŷ)[nbvar(ws, :number_train) + 1, :]
+    check_l15c_feedback_recursion(ws, notebook_setting(L15C_EXAMPLE, "δ"))
+    # it follows the noise-free signal across the test part, and its test error is close to that of the one-step forecast -
+    feedback = l15c_feedback(ws)
+    @test all(feedback.signal .< 0.1 * noise_variance)
+    @test all(feedback.test .<= 1.15 .* errors.floor)
+    @test all(abs.(feedback.test .- errors.test) .<= 0.1 .* errors.test)
 
-    # Things to Try: a small δ fits the training noise and misses on the test rows -
+    # Things to Try: at a lower order, the one-step forecast still reaches the noise floor, but the
+    # fed-back forecast of the faster channel 2 fades -
+    ws_low = run_notebook(L15C_EXAMPLE; settings = (legs_order = 16,))
+    low = l15c_errors(ws_low)
+    low_feedback = l15c_feedback(ws_low)
+    @test all(low.test .<= 1.15 .* low.floor)
+    @test low_feedback.signal[1] < 0.1 * noise_variance
+    @test low_feedback.signal[2] > 0.25 * noise_variance
+    @test low_feedback.late_rms[2] < 0.6 * low_feedback.early_rms[2] # the forecast of channel 2 shrinks
+
+    # Things to Try: a small δ fits the training noise, and both forecasts miss on the test rows -
     ws_small = run_notebook(L15C_EXAMPLE; settings = (δ = 1e-4,))
     small = l15c_errors(ws_small)
     @test all(small.train .< small.train_floor)
     @test all(small.test .> 2 .* small.floor)
+    @test all(l15c_feedback(ws_small).test .> 1.5 .* feedback.test)
 
-    # Things to Try: a longer horizon still reaches the noise floor -
-    for horizon in [10, 20]
-        far = l15c_errors(run_notebook(L15C_EXAMPLE; settings = (horizon = horizon,)))
-        @test all(far.test .<= 1.15 .* far.floor)
-    end
+    # Things to Try: a longer signal with the same number of training rows, and the drift of channel 1 grows along the forecast -
+    ws_long = run_notebook(L15C_EXAMPLE; settings = (number_of_samples = 2400, train_fraction = 0.35))
+    @test nbvar(ws_long, :number_train) == nbvar(ws, :number_train)
+    long_feedback = l15c_feedback(ws_long)
+    @test long_feedback.late[1] > 2 * long_feedback.early[1]
+    @test long_feedback.late_rms[1] > 1.1 * long_feedback.early_rms[1] # the forecast of channel 1 grows
+
+    # Things to Try: at the default step, the zero-order hold gives nearly the same test errors -
+    ws_zoh = run_notebook(L15C_EXAMPLE; settings = (discretization = :zoh,))
+    @test nbvar(ws_zoh, :model).discretization == :zoh
+    zoh = l15c_errors(ws_zoh)
+    @test all(zoh.test .<= 1.15 .* zoh.floor)
+    @test all(abs.(zoh.test .- errors.test) .<= 0.05 .* errors.test)
+    zoh_feedback = l15c_feedback(ws_zoh)
+    @test nbvar(ws_zoh, :Ŷ_feedback) != nbvar(ws, :Ŷ_feedback) # Task 3 also uses the setting
+    @test all(abs.(zoh_feedback.test .- feedback.test) .<= 0.05 .* feedback.test)
 
     # every setting changed, from the defaults -
     changed = (
@@ -968,13 +1059,18 @@ function check_l15c_example()
         noise_σ = 0.2,
         legs_order = 16,
         δ = 0.1,
-        horizon = 3,
         train_fraction = 0.6,
-        sweep_orders = [4, 8],
+        discretization = :zoh,
     )
     ws_changed = run_notebook(L15C_EXAMPLE; settings = changed, render = true)
-    @test size(nbvar(ws_changed, :Ŷ)) == (changed.number_of_samples - changed.horizon, length(changed.frequencies))
-    @test size(nbvar(ws_changed, :sweep_errors)) == (length(changed.sweep_orders), length(changed.frequencies))
+    @test nbvar(ws_changed, :model).discretization == changed.discretization
+    @test size(nbvar(ws_changed, :Ŷ)) == (changed.number_of_samples - 1, length(changed.frequencies))
+    @test nbvar(ws_changed, :number_train) == floor(Int, changed.train_fraction * (changed.number_of_samples - 1))
+    l15c_feedback(ws_changed) # checks the size of the fed-back forecast
+    check_l15c_feedback_recursion(ws_changed, changed.δ)
+
+    # a training fraction that leaves no test rows stops with a message -
+    @test_throws r"Choose a train_fraction" run_notebook(L15C_EXAMPLE; settings = (train_fraction = 1.0,))
 end
 
 @meeting "L15c" begin
@@ -991,8 +1087,8 @@ const L15D_STARTER = joinpath(L15D_ROOT, "src", "Compute.jl")
 const L15D_LAB = joinpath(L15D_ROOT, "CHEME-5800-L15d-Lab-BioreactorEmulator-Fall-2026.ipynb")
 
 # code that only the solution may hold: each marker sits on an answer line -
-const L15D_ANSWER_MARKERS = ["Matrix{Float64}(I, n, n)", "left \\ right", "G \\ R", "transpose(X) * X", "transpose(X) * Y",
-    "return (Ā, B̄)", "Matrix(transpose(Cᵀ))"]
+const L15D_ANSWER_MARKERS = ["Matrix{Float64}(I, n, n)", "left \\ right", "exp(Δt * A)", "A \\ ((Ā - identity) * B)", "G \\ R",
+    "transpose(X) * X", "transpose(X) * Y", "return (Ā, B̄)", "Matrix(transpose(Cᵀ))"]
 
 """Include a lab source file into a fresh module, and return that module's `L15dEmulator`."""
 function load_l15d(path::String)::Module
@@ -1009,17 +1105,21 @@ function check_l15d_functions(sol::Module, starter::Module)
     # the solution matches the package at several steps and sizes -
     rng = Random.Xoshiro(1515)
     (A, B) = legs(5, 2)
-    for Δt in [0.01, 1.0, 7.0]
-        (Ā, B̄) = sol.mydiscretize(A, B, Δt)
-        (package_Ā, package_B̄) = discretize(A, B; Δt = Δt, method = :bilinear)
-        @test Ā ≈ package_Ā
-        @test B̄ ≈ package_B̄
+    for method in [:bilinear, :zoh]
+        for Δt in [0.01, 1.0, 7.0]
+            (Ā, B̄) = sol.mydiscretize(A, B, Δt, method)
+            (package_Ā, package_B̄) = discretize(A, B; Δt = Δt, method = method)
+            @test Ā ≈ package_Ā
+            @test B̄ ≈ package_B̄
+        end
+        @test_throws ArgumentError sol.mydiscretize(randn(rng, 3, 4), randn(rng, 3, 1), 1.0, method)
+        @test_throws ArgumentError sol.mydiscretize(A, randn(rng, 3, 1), 1.0, method)
+        @test_throws ArgumentError sol.mydiscretize(A, B, 0.0, method)
+        @test_throws ArgumentError sol.mydiscretize(A, B, NaN, method)
+        @test_throws ErrorException starter.mydiscretize(A, B, 1.0, method)
     end
-    @test_throws ArgumentError sol.mydiscretize(randn(rng, 3, 4), randn(rng, 3, 1), 1.0)
-    @test_throws ArgumentError sol.mydiscretize(A, randn(rng, 3, 1), 1.0)
-    @test_throws ArgumentError sol.mydiscretize(A, B, 0.0)
-    @test_throws ArgumentError sol.mydiscretize(A, B, NaN)
-    @test_throws ErrorException starter.mydiscretize(A, B, 1.0)
+    @test_throws ArgumentError sol.mydiscretize(A, B, 1.0, :euler)
+    @test_throws ArgumentError starter.mydiscretize(A, B, 1.0, :euler) # the starter keeps the supplied method check
 
     X = randn(rng, 30, 10)
     Y = randn(rng, 30, 4)
@@ -1043,8 +1143,8 @@ function check_l15d_functions(sol::Module, starter::Module)
         @test any(line -> occursin(marker, line), solution_code)
         @test !any(line -> occursin(marker, line), starter_code)
     end
-    @test count(line -> startswith(line, "# TODO"), starter_lines) == 8
-    @test count(line -> startswith(line, "# Hint"), starter_lines) == 8
+    @test count(line -> startswith(line, "# TODO"), starter_lines) == 10
+    @test count(line -> startswith(line, "# Hint"), starter_lines) == 10
 end
 
 @meeting "L15d" begin
@@ -1115,9 +1215,19 @@ function check_l15d_lab()
         end
     end
     # the emulator follows the held-out runs -
+    @test nbvar(ws, :model).discretization == notebook_setting(L15D_LAB, "discretization")
     scores = l15d_scores(ws)
     @test maximum(scores.titers) < 0.05
     @test maximum(scores.scaled) < 1e-3
+
+    # Things to Try: the zero-order hold also follows the held-out runs -
+    ws_zoh = run_notebook(L15D_LAB; settings = (discretization = :zoh,), extra = L15D_SOLUTION)
+    @test nbvar(ws_zoh, :model).discretization == :zoh
+    @test nbvar(ws_zoh, :model).Ā ≈ discretize(legs(notebook_setting(L15D_LAB, "legs_order"), size(nbvar(ws_zoh, :B̄), 2))...;
+        Δt = notebook_setting(L15D_LAB, "Δt"), method = :zoh)[1]
+    zoh_scores = l15d_scores(ws_zoh)
+    @test maximum(zoh_scores.titers) < 0.05
+    @test maximum(zoh_scores.scaled) < 1e-3
 
     # Things to Try: a large δ, and fewer training runs, down to one -
     ws_big = run_notebook(L15D_LAB; settings = (δ = 1.0,), extra = L15D_SOLUTION)
@@ -1139,8 +1249,10 @@ function check_l15d_lab()
         Glc_max_range = (12.0, 18.0),
         legs_order = 4,
         δ = 1e-3,
+        discretization = :zoh,
     )
     ws_changed = run_notebook(L15D_LAB; settings = changed, extra = L15D_SOLUTION, render = true)
+    @test nbvar(ws_changed, :model).discretization == changed.discretization
     runs_changed = nbvar(ws_changed, :runs)
     @test length(runs_changed) == changed.number_of_runs
     @test size(runs_changed[1].x) == (round(Int, changed.t_final / changed.Δt) + 1, length(changed.x₀))

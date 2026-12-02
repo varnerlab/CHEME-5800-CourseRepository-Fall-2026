@@ -8,7 +8,7 @@ BUILD_DIR ?= ../../../../build/slides/L15c
 
 STYLES := vnslides.sty vnslides-base.sty vnflow.sty
 SEAL := assets/cornell-seal.pdf
-FIGURE_STEMS := Fig-LegS-Model
+FIGURE_STEMS := Fig-LegS-Model Fig-LegS-EncodeDecode
 FIGURES := $(foreach stem,$(FIGURE_STEMS),assets/$(stem).pdf)
 
 .DEFAULT_GOAL := slides
