@@ -1,0 +1,80 @@
+% L16a: the ladder of a social trader with five colors (K = 2), drawn twice for the two cases of the ladder
+% equation. Left: a trader at a middle color (here color 0) moves one step up on a Buy signal, stays on a Hold
+% signal, and moves one step down on a Sell signal; each middle color has its own base rule. Right: a trader at
+% either end shows Buy or Sell to its followers, uses no signal, and returns to color 0 in the next step.
+% Schematic only, no results. Built December 6, 2026 from the Fig-Hidden-Attention style and palette (Buy blue
+% at the top, Sell orange at the bottom), which theme_svg.py maps for the dark screen palette.
+\documentclass[tikz,border=6pt]{standalone}
+\input{schematic-style.tex}
+\definecolor{buyblue}{HTML}{0072B2}
+\definecolor{holdgray}{HTML}{AAAAAA}
+\definecolor{sellorange}{HTML}{D55E00}
+\definecolor{buyfill}{HTML}{E0EEF6}
+\definecolor{holdfill}{HTML}{F5F5F5}
+\definecolor{sellfill}{HTML}{F9E7D9}
+
+% one ladder of five colors with its left edge at x = #1: Sell end -2 at the bottom, Buy end 2 at the top
+\newcommand{\ladder}[1]{%
+  \fill[sellfill] (#1, 0.0) rectangle (#1+1.1, 0.7);
+  \fill[white]    (#1, 0.7) rectangle (#1+1.1, 2.8);
+  \fill[buyfill]  (#1, 2.8) rectangle (#1+1.1, 3.5);
+  \foreach \y in {0.7, 1.4, 2.1, 2.8} {\draw[vnink, line width=0.8pt] (#1, \y) -- (#1+1.1, \y);}
+  \draw[vnink, line width=1.0pt] (#1, 0.0) rectangle (#1+1.1, 3.5);
+  \node[text=buyblue]    at (#1+0.55, 3.15) {$2$};
+  \node                  at (#1+0.55, 2.45) {$1$};
+  \node                  at (#1+0.55, 1.75) {$0$};
+  \node                  at (#1+0.55, 1.05) {$-1$};
+  \node[text=sellorange] at (#1+0.55, 0.35) {$-2$};
+  \node[head, text=buyblue]    at (#1+0.55, 3.72) {Buy end};
+  \node[head, text=sellorange] at (#1+0.55, -0.42) {Sell end};
+}
+
+\begin{document}
+\begin{tikzpicture}[
+  title/.style={font=\sffamily\small\bfseries, anchor=base},
+  head/.style={font=\sffamily\footnotesize, anchor=base},
+  move/.style={line width=1.2pt, -{Latex[length=2.2mm, width=1.7mm]}},
+  back/.style={draw=vnink, line width=1.0pt, dash pattern=on 3pt off 2pt, -{Latex[length=2.2mm, width=1.7mm]}},
+  say/.style={font=\sffamily\footnotesize, align=left, anchor=west},
+]
+  % ================================================================ left: a middle color
+  \node[title] at (3.6, 4.35) {at a middle color: one step per signal};
+  \ladder{2.4}
+
+  % the middle colors, each with its own base rule
+  \draw[gdgray, line width=0.8pt, decorate, decoration={brace, amplitude=5pt, mirror}]
+    (2.2, 2.75) -- (2.2, 0.75);
+  \node[note, anchor=east, align=right] at (1.95, 1.75) {middle colors:\\each has its\\own base rule};
+
+  % the three moves from color 0
+  \draw[move, draw=buyblue]
+    (3.55, 1.88) .. controls (4.05, 1.98) and (4.05, 2.35) .. (3.55, 2.45);
+  \draw[move, draw=holdgray]
+    (3.55, 1.80) .. controls (4.25, 2.05) and (4.25, 1.45) .. (3.55, 1.70);
+  \draw[move, draw=sellorange]
+    (3.55, 1.62) .. controls (4.05, 1.52) and (4.05, 1.15) .. (3.55, 1.05);
+  \node[say, text=buyblue]    at (4.35, 2.42) {a Buy signal: one step up};
+  \node[say, text=gdgray]     at (4.35, 1.75) {a Hold signal: stay};
+  \node[say, text=sellorange] at (4.35, 1.08) {a Sell signal: one step down};
+
+  \node[note] at (3.6, -1.05) {for $-K<s<K$: \ $s_{i}(t)=s+\pi_{i}(s,b)$};
+
+  % ================================================================ right: an end
+  \node[title] at (11.7, 4.35) {at an end: back to color $0$};
+  \ladder{10.5}
+
+  % what the followers see
+  \node[say, anchor=east, align=right, text=buyblue]    at (10.05, 3.15) {shows Buy:\\intends to buy};
+  \draw[gdgray, line width=0.8pt, decorate, decoration={brace, amplitude=5pt, mirror}]
+    (10.3, 2.75) -- (10.3, 0.75);
+  \node[say, anchor=east, align=right, text=gdgray]     at (10.05, 1.75) {shows Hold};
+  \node[say, anchor=east, align=right, text=sellorange] at (10.05, 0.35) {shows Sell:\\intends to sell};
+
+  % both ends return to color 0 in the next step, without a signal
+  \draw[back] (11.65, 3.15) .. controls (12.55, 3.05) and (12.55, 1.95) .. (11.65, 1.85);
+  \draw[back] (11.65, 0.35) .. controls (12.55, 0.45) and (12.55, 1.55) .. (11.65, 1.65);
+  \node[say] at (12.55, 1.75) {next step:\\no signal,\\back to color $0$};
+
+  \node[note] at (11.7, -1.05) {for $s=-K$ or $s=K$: \ $s_{i}(t)=0$};
+\end{tikzpicture}
+\end{document}

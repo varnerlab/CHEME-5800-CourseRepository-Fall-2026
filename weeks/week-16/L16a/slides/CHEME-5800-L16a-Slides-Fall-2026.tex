@@ -1,0 +1,1049 @@
+% CHEME 5800 L16a: Key Results of the Course (December 7, 2026).
+% One slide for each key result of the three parts listed in the lecture's "The End of the Beginning"
+% section, with a divider slide at the start of each part, in the shape of the CHEME 5660 key-results deck.
+% Each result is copied from the deck of the lecture that teaches it, with the notation of that deck; the
+% weeks without a deck (types, floating point, functions, text, stacks and queues, recursion, and
+% regularization) are written from their lecture notebooks. A "Used later" note names where the course used
+% a result again; on the slides of the end, a "Builds on" note names the earlier results. Notes name
+% topics, never lecture numbers. The example slides use the two TikZ figures of the lecture and the panic
+% figure of the first example, which ../figs/Fig-Panic-Run/Fig-Panic-Run.jl saves from a run of the notebook.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{vnslides}
+\renewcommand{\vnlecturecode}{L16a}
+\newcommand{\examplelink}{https://github.com/varnerlab/CHEME-5800-CourseRepository-Fall-2026/blob/main/weeks/week-16/L16a/CHEME-5800-L16a-Example-SocialGraphMarket-Fall-2026.ipynb}
+\newcommand{\rosterlink}{https://classes.cornell.edu/browse/roster/SP27/class/CHEME/5820}
+
+% A part divider: the name of the part, then its topics.
+\newcommand{\partframe}[2]{%
+  \begin{frame}
+    \vfill
+    {\fontsize{24}{29}\selectfont\vnheavy\color{vnslideink}#1\par}
+    \vspace{10pt}
+    {\Large\color{vnslidebody}#2\par}
+    \vfill
+  \end{frame}}
+
+\title{\texorpdfstring{{\vnheavy L16a}: Key Results of the Course}{L16a: Key Results of the Course}}
+\subtitle{CHEME 5800 Cornell University}
+\author{Copyright Jeffrey Varner 2026. All Rights Reserved}
+
+\begin{document}
+\special{pdf:minorversion 7}
+\vntitlepage
+
+% ---- road map ---------------------------------------------------------------
+\begin{frame}{The Course in Three Parts}
+  Most slides of this deck state one key result of the course and what the result means. The
+  algorithm slides list the steps of the key methods. We built the tools in three parts:
+  \begin{itemize}\setlength{\itemsep}{0.5em}
+    \item \hilite{The beginning}: we learned how a computer stores data and runs algorithms, from types
+      and tests to graphs and linear programs.
+    \item \hilite{The middle}: we used linear algebra to learn from data.
+    \item \hilite{The end}: we made decisions, connected our code to outside services, and modeled
+      dynamics.
+  \end{itemize}
+
+  \vspace{0.6em}
+  On the result slides of the beginning and the middle, a \hilite{Used later} note says where the
+  course used the result again. On the result slides of the end, a \hilite{Builds on} note names the
+  earlier results that each tool uses.
+\end{frame}
+
+% ---- the beginning -------------------------------------------------------------
+% How a computer stores data and runs algorithms. Each result is copied, with its notation, from the
+% lecture notebook (weeks without a deck) or the deck that teaches it; each algorithm is copied from the
+% source pseudocode. Every "Used later" claim was confirmed in a later notebook or deck.
+\partframe{The Beginning}{Data, Algorithms, Graphs, and Linear Programs}
+
+\begin{frame}{Numbers in Base $b$}
+  A type sets how many bits a value uses and how the bits are read. A number in base $b$ is a sequence
+  of digits $d_{n},\dots,d_{0}$ with $0\leq d_{i}<b$, and its value is the positional sum:
+  \[
+    \boxed{(d_{n}d_{n-1}\dots d_{1}d_{0})_{b}=\sum_{i=0}^{n}d_{i}\,b^{i}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Signed integers}: an \texttt{Int64} uses two's complement, where the top digit carries
+      a negative weight. Its value is $x=-d_{63}2^{63}+\sum_{i=0}^{62}d_{i}2^{i}$.
+    \item \hilite{Text}: Unicode assigns each character an integer code point, written in hexadecimal
+      (base 16) as \texttt{U+XXXX}. The UTF-8 encoding stores each code point as one or more bytes.
+  \end{itemize}
+  \slidenote{Used later:}{our market on a social graph writes each base rule as a base-3 rule number,
+    and each trader's policy as one rule number for each middle color.}
+\end{frame}
+
+\begin{frame}{Floating-Point Numbers}
+  A finite, normalized \texttt{Float64} stores a sign bit $d_{63}$, the bits $d_{52}$ to $d_{62}$ of the biased
+  exponent $E$, and the fraction bits $d_{0}$ to $d_{51}$. The significand has an implicit leading 1:
+  \[
+    \boxed{x=(-1)^{d_{63}}\times\Bigl(1+\sum_{i=1}^{52}d_{52-i}\,2^{-i}\Bigr)\times2^{E-1023}},
+    \qquad E=\sum_{i=52}^{62}d_{i}\,2^{i-52}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Machine epsilon}: the gap between $1$ and the next larger number is $\epsilon=2^{1-p}$,
+      for $p$ significand bits including the implicit bit. A \texttt{Float64} has $p=53$, which gives
+      about 16 decimal digits.
+    \item \hilite{Comparisons}: a fixed number of bits forces approximation, so compare computed results
+      with a tolerance.
+  \end{itemize}
+  \slidenote{Used later:}{the condition number $\kappa$, since a \texttt{Float64} solution keeps about
+    $16-\log_{10}\kappa$ correct digits, and the numerical rank of a matrix, which counts the singular values above a
+    tolerance scaled by $\epsilon$.}
+\end{frame}
+
+\begin{frame}{Stacks, Queues, and Recursion}
+  A recursive function calls itself on a smaller input until it reaches a base case, which returns a
+  result without another call. For $x\in\mathbb{R}$ and an integer $n\geq0$:
+  \[
+    \boxed{x^{n}=x\cdot x^{n-1}\quad\text{if }n>0,\qquad x^{0}=1\quad\text{(base case)}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Stacks and queues}: a stack adds and removes items at its top, so the last item in is
+      the first out (LIFO). A queue adds items at the back and removes them from the front, so the first
+      item in is the first out (FIFO).
+    \item \hilite{The call stack}: each unfinished call is a frame on a stack, so the calls finish in
+      reverse order. Memoization stores the results of the subproblems that plain recursion computes
+      more than once.
+  \end{itemize}
+  \slidenote{Used later:}{breadth-first search keeps the vertices it finds in a queue, and recursive
+    depth-first search uses the call stack. Our market on a social graph keeps its orders in a buy
+    queue and a sell queue.}
+\end{frame}
+
+\begin{frame}{Algorithm: Quicksort}
+  \vspace{0.1em}\small
+  \textbf{\ink{Initialize:}} let $\mathbf{x}=(x_{1},\ldots,x_{n})\in\mathbb{R}^{n}$ be an unsorted
+  sequence to sort in ascending order.
+
+  \vspace{0.3em}
+  \textbf{\ink{Base case:}} if $n\leq1$, the sequence is already sorted, and we return it as is.
+
+  \vspace{0.3em}
+  \textbf{\ink{Recursive case:}} otherwise, we sort $\mathbf{x}$ in four steps:
+  \begin{enumerate}\setlength{\itemsep}{0.25em}
+    \item Select a pivot element $x_{\star}\in\mathbf{x}$.
+    \item Partition $\mathbf{x}$ into three ordered subsequences, each in its original order: the lower
+      $\mathbf{L}$, every element strictly less than $x_{\star}$; the equal $\mathbf{E}$, every element
+      equal to $x_{\star}$, including the pivot; and the upper $\mathbf{U}$, every element strictly
+      greater than $x_{\star}$.
+    \item Recursively sort $\mathbf{L}$ and $\mathbf{U}$. The elements of $\mathbf{E}$ equal the pivot
+      and need no sorting.
+    \item Return the concatenation
+      $\operatorname{quicksort}(\mathbf{L})\mathbin{\Vert}\mathbf{E}\mathbin{\Vert}\operatorname{quicksort}(\mathbf{U})$,
+      where $\Vert$ joins two sequences.
+  \end{enumerate}
+
+  \vspace{0.3em}
+  Splits that stay roughly even give $\mathcal{O}(n\log n)$ work. A pivot that is always the smallest or
+  the largest of distinct values gives $\mathcal{O}(n^{2})$ work.
+\end{frame}
+
+\begin{frame}{Graphs and Their Storage}
+  A graph $\mathcal{G}=(\mathcal{V},\mathcal{E})$ has $n=|\mathcal{V}|$ vertices and $m=|\mathcal{E}|$
+  edges. An adjacency matrix stores an entry for every ordered pair of vertices, and an adjacency list
+  stores the outgoing neighbors of each vertex:
+  \[
+    \boxed{\underbrace{\Theta(n^{2})}_{\text{adjacency matrix storage}}
+      \qquad\qquad
+      \underbrace{\Theta(n+m)}_{\text{adjacency list storage}}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Density}: the density $\rho(\mathcal{G})=|\mathcal{E}|/|\mathcal{E}|_{\max}$ is the
+      fraction of the possible edges that are present. A sparse graph has a density near zero.
+    \item \hilite{Access}: a matrix finds the edge $(u,v)$ in $\Theta(1)$ time. A list reaches the $d_{u}$
+      outgoing neighbors of $u$ in $\Theta(1+d_{u})$ time, which suits the traversal of a sparse graph.
+  \end{itemize}
+  \slidenote{Used later:}{our market on a social graph places its traders on a social graph, a
+    directed graph in which an edge from trader $j$ to trader $i$ means that $i$ follows $j$.}
+\end{frame}
+
+\begin{frame}{Algorithm: Breadth-First Search}
+  \vspace{0.1em}\small
+  \textbf{\ink{Initialize:}} given a graph $\mathcal{G}=(\mathcal{V},\mathcal{E})$ and a starting
+  vertex $v_{s}\in\mathcal{V}$, initialize an empty set of visited vertices $\mathcal{V}_{\text{visited}}$,
+  an empty queue $\mathcal{Q}$, and an empty visit-order list $\texttt{order}$.
+  \begin{enumerate}\setlength{\itemsep}{0.3em}
+    \item Mark the starting vertex as visited:
+      $\mathcal{V}_{\text{visited}}\gets\mathcal{V}_{\text{visited}}\cup\{v_{s}\}$.
+    \item Add the starting vertex $v_{s}$ to the queue: $\mathcal{Q}\gets\texttt{enqueue}(\mathcal{Q},v_{s})$.
+    \item While the queue $\mathcal{Q}$ is not empty, \textbf{do}:
+      \begin{itemize}\setlength{\itemsep}{0.15em}
+        \item Dequeue a vertex $v_{n}$ from the front of the queue: $v_{n}\gets\texttt{dequeue}(\mathcal{Q})$.
+        \item Append $v_{n}$ to the visit-order list $\texttt{order}$.
+        \item Get the outgoing neighbors of $v_{n}$ from the adjacency list:
+          $\mathcal{N}_{n}\gets\texttt{neighbors}(v_{n})$.
+        \item For each neighbor $v_{m}\in\mathcal{N}_{n}$, in ascending identifier order, \textbf{do}: if
+          $v_{m}\notin\mathcal{V}_{\text{visited}}$, mark $v_{m}$ as visited,
+          $\mathcal{V}_{\text{visited}}\gets\mathcal{V}_{\text{visited}}\cup\{v_{m}\}$, and enqueue
+          $v_{m}$ at the back, $\mathcal{Q}\gets\texttt{enqueue}(\mathcal{Q},v_{m})$.
+      \end{itemize}
+    \item Return $\texttt{order}$ when the queue is empty.
+  \end{enumerate}
+
+  \vspace{0.3em}
+  Marking a vertex when it enters the queue means that each reachable vertex enters the queue once. The
+  search finishes one layer of vertices, counted in edges from $v_{s}$, before the next layer.
+\end{frame}
+
+\begin{frame}{Shortest Paths and Relaxation}
+  Each edge $(u,v)$ of a directed graph has a cost $w(u,v)$. From the source $s$, $\operatorname{dist}[v]$ is the lowest cost
+  of a route to $v$ found so far, and $\operatorname{prev}[v]$ is the previous vertex on that route.
+  Relaxing the edge $(u,v)$ keeps the cheaper route:
+  \[
+    \boxed{(\operatorname{dist}[v],\operatorname{prev}[v])\leftarrow(\operatorname{alt}(u,v),u)
+      \quad\text{if}\quad\operatorname{alt}(u,v)=\operatorname{dist}[u]+w(u,v)<\operatorname{dist}[v]}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Dijkstra}: if every $w(u,v)\geq0$, the smallest estimate not yet selected is final.
+      With a binary-heap priority queue, Dijkstra's algorithm takes
+      $\mathcal{O}\bigl((|\mathcal{V}|+|\mathcal{E}|)\log|\mathcal{V}|\bigr)$ time.
+    \item \hilite{Bellman-Ford}: relaxing every edge in each of at most $|\mathcal{V}|-1$ passes handles
+      negative weights in $\mathcal{O}(|\mathcal{V}|\,|\mathcal{E}|)$ time. One more pass detects a negative
+      cycle reachable from $s$.
+  \end{itemize}
+  \slidenote{Used later:}{the Edmonds–Karp method for maximum flow augments along a path with the
+    fewest edges, which is a shortest path when every edge costs 1.}
+\end{frame}
+
+\begin{frame}{Algorithm: Dijkstra's Algorithm}
+  \vspace{0.1em}\small
+  \textbf{\ink{Initialize:}} a directed graph with every $w(u,v)\geq0$ and a source $s$; the distance
+  and predecessor maps, $\operatorname{dist}[s]=0$, $\operatorname{dist}[v]=+\infty$ for $v\neq s$, and
+  $\operatorname{prev}[v]=\texttt{nothing}$; an empty set $\mathcal{S}$ of selected vertices; and a
+  min-priority queue $\mathcal{Q}$, using distance estimates as priorities. Start with only $s$ in
+  $\mathcal{Q}$, at priority zero.
+
+  \vspace{0.4em}
+  \textbf{\ink{While}} the min-priority queue $\mathcal{Q}$ is not empty:
+  \begin{enumerate}\setlength{\itemsep}{0.3em}
+    \item Remove the vertex $u$ with the smallest distance estimate from $\mathcal{Q}$.
+    \item If $u\in\mathcal{S}$, skip $u$. Otherwise, add $u$ to $\mathcal{S}$: the distance of $u$ is now
+      final.
+    \item For every outgoing edge $(u,v)$, compute $\operatorname{alt}=\operatorname{dist}[u]+w(u,v)$.
+    \item If $\operatorname{alt}<\operatorname{dist}[v]$, set $\operatorname{dist}[v]=\operatorname{alt}$ and
+      $\operatorname{prev}[v]=u$. Insert $v$ into $\mathcal{Q}$, or lower the priority of $v$ to
+      $\operatorname{alt}$ if $v$ is already queued.
+  \end{enumerate}
+
+  \vspace{0.3em}
+  \textbf{\ink{Output:}} the distances $\operatorname{dist}[v]$ and the predecessors
+  $\operatorname{prev}[v]$. Follow the predecessors backward from a target, then reverse the sequence, to
+  reconstruct one minimum-cost route.
+\end{frame}
+
+\begin{frame}{Algorithm: Bellman-Ford}
+  \vspace{0.1em}\small
+  \textbf{\ink{Initialize:}} a directed graph with edge costs $w(u,v)$, some of which may be negative, a
+  source $s$, and the same distance and predecessor maps as Dijkstra's algorithm.
+
+  \vspace{0.4em}
+  \textbf{\ink{Repeat}} at most $|\mathcal{V}|-1$ times, one pass over the edges each time:
+  \begin{enumerate}\setlength{\itemsep}{0.3em}
+    \item Visit every edge $(u,v)\in\mathcal{E}$.
+    \item If $\operatorname{dist}[u]$ is finite and the candidate
+      $\operatorname{alt}(u,v)=\operatorname{dist}[u]+w(u,v)$ is cheaper than $\operatorname{dist}[v]$,
+      relax $(u,v)$.
+    \item If no distance changes during a complete pass, stop.
+  \end{enumerate}
+
+  \vspace{0.3em}
+  \textbf{\ink{After the passes:}} check every edge once more. If an edge from a reachable vertex can still
+  lower a distance estimate, there is a reachable cycle $C$ with total weight $w(C)<0$, and no target
+  reachable from $C$ has a minimum cost.
+
+  \vspace{0.4em}
+  \textbf{\ink{Output:}} the distances $\operatorname{dist}[v]$ and the predecessors
+  $\operatorname{prev}[v]$, or an error for a reachable negative cycle.
+\end{frame}
+
+\begin{frame}{Maximum Flow and Minimum Cut}
+  Each edge $(u,v)$ has a capacity $c(u,v)\geq0$. A feasible flow satisfies $0\leq f(u,v)\leq c(u,v)$ and
+  conserves flow at every vertex except the source $s$ and the sink $t$. The flow value $|f|$ is the net
+  flow leaving $s$. A cut $(S,T)$ splits the vertices, with $s\in S$ and $t\in T$, and $c(S,T)$ sums the
+  capacities of the edges from $S$ to $T$:
+  \[
+    \boxed{\max_{f\;\text{feasible}}|f|=\min_{(S,T)\;\text{source–sink cut}}c(S,T)}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{The cut bound}: every feasible flow crosses every cut, so $|f|\leq c(S,T)$. A feasible
+      flow that reaches the capacity of a cut is a maximum flow.
+    \item \hilite{The residual graph}: an edge $(u,v)$ can take $c(u,v)-f(u,v)$ more flow, and the backward
+      edge $(v,u)$ can cancel $f(u,v)$. When no path from $s$ to $t$ remains in the residual graph, the
+      vertices reachable from $s$ form the set $S$ of a minimum cut.
+  \end{itemize}
+  \slidenote{Used later:}{the dual of a linear program bounds its objective the way a cut bounds every
+    flow.}
+\end{frame}
+
+\begin{frame}{Algorithm: Ford–Fulkerson Method}
+  \vspace{0.1em}\small
+  \textbf{\ink{Initialize:}} take a graph with no self-loops or pairs of opposite edges, and set
+  $f(u,v)=0$ on every edge. The residual capacity
+  $\texttt{residual}(u,v)$ is $c(u,v)-f(u,v)$ when $(u,v)$ is an original edge, $f(v,u)$ when $(v,u)$ is
+  an original edge, and $0$ otherwise. Then repeat:
+  \begin{enumerate}\setlength{\itemsep}{0.3em}
+    \item Find a path $P$ from $s$ to $t$ along edges of positive residual capacity. If none exists, stop.
+    \item Find the bottleneck $\Delta$ along $P$:
+      $\Delta=\min_{(u,v)\in P}\texttt{residual}(u,v)$.
+    \item Add $\Delta$ to the flow of each forward edge. Subtract $\Delta$ from the original flow that
+      corresponds to each backward edge.
+    \item Recompute the residual capacities before searching again.
+  \end{enumerate}
+
+  \vspace{0.3em}
+  \textbf{\ink{Output:}} a maximum flow $f$. Each augmentation preserves feasibility and increases $|f|$
+  by $\Delta$.
+
+  \vspace{0.4em}
+  The method leaves the path-selection rule open. The Edmonds–Karp rule uses breadth-first search on the
+  residual graph to choose an augmenting path with the fewest edges. With the Edmonds–Karp rule, the method runs in
+  $\mathcal{O}(|\mathcal{V}|\,|\mathcal{E}|^{2})$ time.
+\end{frame}
+
+\begin{frame}{Linear Programs and Duality}
+  A linear program optimizes a linear objective subject to linear constraints. In a minimum-cost flow,
+  edge $j$ carries the flow $f_{j}$ at the cost $w_{j}$ per unit, up to its capacity $c_{j}$. The incidence
+  matrix $\mathbf{A}$ has $A_{ij}=1$ if edge $j$ enters vertex $i$, $-1$ if edge $j$ leaves vertex $i$, and
+  $0$ otherwise, and $b_{i}$ is the net inflow required at vertex $i$:
+  \[
+    \boxed{\underset{\mathbf{f}}{\text{minimize}}\ \sum_{j\in\mathcal{E}}w_{j}f_{j}
+      \quad\text{subject to}\quad\mathbf{A}\mathbf{f}=\mathbf{b},\qquad 0\leq f_{j}\leq c_{j}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Duality}: a linear program, the primal, has a dual program whose feasible solutions bound
+      the primal objective (weak duality). Finite optima of the primal and the dual are equal (strong duality).
+    \item \hilite{Shadow prices}: an optimal dual variable is the marginal value of its resource.
+  \end{itemize}
+  \slidenote{Used later:}{flux balance analysis, in which the stoichiometric matrix plays the role of the
+    incidence matrix.}
+\end{frame}
+
+% ---- the middle ----------------------------------------------------------------
+\partframe{The Middle}{Linear Algebra and Learning from Data}
+
+\begin{frame}{Flux Balance Analysis}
+  Flux balance analysis estimates the fluxes $\hat v_j$, the rates of a cell's reactions $j\in\mathcal R$, from
+  the stoichiometric coefficients $\sigma_{ij}$ of the metabolites $i\in\mathcal M$ and the weights $c_j$:
+  \[
+    \boxed{
+    \begin{aligned}
+      \underset{\hat v_1,\hat v_2,\ldots,\hat v_{|\mathcal R|}}{\operatorname{maximize}}\quad
+        &\sum_{j\in\mathcal R}c_j\hat v_j\\
+      \text{subject to}\quad
+        &\sum_{j\in\mathcal R}\sigma_{ij}\hat v_j=0,\quad i\in\mathcal M,
+        \qquad \mathcal L_j\leq\hat v_j\leq\mathcal U_j,\quad j\in\mathcal R
+    \end{aligned}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Balances}: each metabolite's amount per gram of biomass stays constant, so
+      $\mathbf S\hat{\mathbf v}=\mathbf 0$ for the stoichiometric matrix $\mathbf S=[\sigma_{ij}]$.
+    \item \hilite{Bounds}: reaction reversibility and enzyme capacity set the bounds $\mathcal L_j$ and
+      $\mathcal U_j$. The optimal fluxes may not be unique.
+  \end{itemize}
+  \slidenote{Used later:}{the SVD of a stoichiometric matrix finds balanced fluxes, which solve
+    $\mathbf S\hat{\mathbf v}=\mathbf 0$ but can break the flux bounds.}
+\end{frame}
+
+\begin{frame}{Iterative Methods and the Spectral Radius}
+  A matrix splitting $\mathbf A=\mathbf M-\mathbf N$ turns the linear system $\mathbf A\mathbf x=\mathbf b$ into
+  the update $\mathbf x^{(k+1)}=\mathbf G\mathbf x^{(k)}+\mathbf c$, with $\mathbf G=\mathbf M^{-1}\mathbf N$
+  and $\mathbf c=\mathbf M^{-1}\mathbf b$. The iteration converges to the solution from every initial guess
+  if and only if the spectral radius of $\mathbf G$, the largest magnitude of the eigenvalues $\lambda_i$ of
+  $\mathbf G$, is below one:
+  \[
+    \boxed{\rho(\mathbf G)=\max_i|\lambda_i|<1}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Jacobi and Gauss–Seidel}: Jacobi uses the diagonal part of $\mathbf A$, $\mathbf M=\mathbf D$,
+      and Gauss–Seidel uses the lower triangular part, $\mathbf M=\mathbf D+\mathbf L$. Both choices of $\mathbf M$
+      make systems in $\mathbf M$ inexpensive to solve.
+    \item \hilite{Diagonal dominance}: if the entries of $\mathbf A$ satisfy $|a_{ii}|>\sum_{j\ne i}|a_{ij}|$
+      in every row, Jacobi and Gauss–Seidel converge from every initial guess.
+  \end{itemize}
+  \slidenote{Used later:}{the stability of a discretized linear state space model, and the stability limit
+    of explicit Euler.}
+\end{frame}
+
+\begin{frame}{Algorithm: General Iterative Method}
+  \textbf{Initialize:} Choose $\mathbf x^{(0)}$, an absolute tolerance $\epsilon>0$
+  for the Euclidean residual norm, and a nonnegative integer update limit $\texttt{maxiter}$.
+  Set $k\gets0$ and $\texttt{converged}\gets\texttt{false}$.
+
+  \vspace{0.4em}
+  While not $\texttt{converged}$ \textbf{do}:
+  \begin{enumerate}\setlength{\itemsep}{0.15em}
+    \item Calculate $\mathbf r^{(k)}\gets\mathbf b-\mathbf A\mathbf x^{(k)}$.
+    \item Check whether to stop:
+      \begin{itemize}\setlength{\itemsep}{0.1em}
+        \item If $\|\mathbf r^{(k)}\|_2<\epsilon$, \textbf{then}: return
+          $\mathbf x^{(k)}$ with $\texttt{converged}=\texttt{true}$.
+        \item Otherwise, if $k\ge\texttt{maxiter}$, \textbf{then}: return
+          $\mathbf x^{(k)}$ with $\texttt{converged}=\texttt{false}$ and a warning.
+      \end{itemize}
+    \item Solve $\mathbf M\mathbf d^{(k)}=\mathbf r^{(k)}$.
+    \item Update $\mathbf x^{(k+1)}\gets\mathbf x^{(k)}+\mathbf d^{(k)}$.
+    \item Increment $k\gets k+1$.
+  \end{enumerate}
+  \vspace{0.3em}
+  Each component of the residual $\mathbf r^{(k)}$ measures the mismatch in one equation. The correction
+  $\mathbf d^{(k)}$ is the vector added to the current approximation.
+\end{frame}
+
+\begin{frame}{The Singular Value Decomposition}
+  Any matrix $\mathbf A$ of rank $r=r(\mathbf A)$ factors as $\mathbf A=\mathbf U\mathbf S\mathbf V^\top$,
+  where the orthogonal $\mathbf U$ and $\mathbf V$ hold the left and right singular vectors $\mathbf u_i$ and
+  $\mathbf v_i$, and $\mathbf S$ holds the singular values $\sigma_1\ge\cdots\ge\sigma_r>0$. The SVD writes
+  $\mathbf A$ as a weighted sum of rank-one matrices:
+  \[
+    \boxed{\mathbf A=\sum_{i=1}^{r(\mathbf A)}\sigma_i\,\mathbf u_i\mathbf v_i^\top}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Eckart–Young theorem}: the sum $\mathbf A_k$ of the first $k$ terms is the closest
+      rank-$k$ matrix to $\mathbf A$ in the Frobenius and spectral norms.
+    \item \hilite{Principal components}: for a centered data matrix of $n$ samples, the $\mathbf v_i$ are
+      the eigenvectors of the empirical covariance matrix, with the variances $\sigma_i^2/(n-1)$.
+  \end{itemize}
+  \slidenote{Used later:}{the least-squares and ridge estimates, the condition number, and the analysis of
+    aligned protein sequences.}
+\end{frame}
+
+\begin{frame}{Ordinary Least Squares}
+  A linear model $\mathbf y=\hat{\mathbf X}\theta+\epsilon$, with parameters $\theta$ and errors $\epsilon$,
+  relates the responses $\mathbf y$ to the data matrix $\hat{\mathbf X}\in\mathbb R^{n\times p}$ of augmented
+  features $\hat{\mathbf x}_i^\top=(x_{i1},\ldots,x_{im},1)$. Least squares minimizes
+  $\tfrac12\|\mathbf y-\hat{\mathbf X}\theta\|_2^2$. With the SVD $\hat{\mathbf X}=\mathbf U\mathbf S\mathbf V^\top$,
+  the least-squares solution of smallest norm is:
+  \[
+    \boxed{\hat\theta=\sum_{i=1}^{r(\hat{\mathbf X})}\left(\frac{\mathbf u_i^\top\mathbf y}{\sigma_i}\right)\mathbf v_i}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{The normal equations}: with $n>p$ and full column rank,
+      $\hat\theta=(\hat{\mathbf X}^\top\hat{\mathbf X})^{-1}\hat{\mathbf X}^\top\mathbf y$, and
+      $\mathbb E[\hat\theta]=\theta$ when the errors have mean zero.
+    \item \hilite{The condition number}: a small $\sigma_i$ magnifies the errors in $\mathbf y$ along
+      $\mathbf v_i$. The condition number $\kappa(\hat{\mathbf X})=\sigma_1/\sigma_p$ is the ratio of the largest to the smallest magnification.
+  \end{itemize}
+  \slidenote{Used later:}{ridge regression filters each term of the sum for $\hat\theta$, and deep Q-learning minimizes a
+    squared-error loss.}
+\end{frame}
+
+\begin{frame}{Ridge Regression}
+  Ridge regression adds the penalty $\tfrac{\delta}{2}\|\theta\|_2^2$, with the regularization parameter
+  $\delta\ge0$, to least squares. With the identity matrix $\mathbf I$, the estimate is
+  $\hat\theta_\delta=(\hat{\mathbf X}^\top\hat{\mathbf X}+\delta\mathbf I)^{-1}\hat{\mathbf X}^\top\mathbf y$,
+  and the SVD of $\hat{\mathbf X}$ gives:
+  \[
+    \boxed{\hat\theta_\delta=\sum_{i=1}^{r(\hat{\mathbf X})}\left(\frac{\sigma_i}{\sigma_i^2+\delta}\right)
+      \left(\mathbf u_i^\top\mathbf y\right)\mathbf v_i}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Filter factors}: term $i$ is the least-squares term times
+      $f_i=\sigma_i^2/(\sigma_i^2+\delta)$, between zero and one, so the terms of small $\sigma_i$, which
+      amplify noise, shrink the most.
+    \item \hilite{Bias and variance}: for $\delta>0$, $\mathbb E[\hat\theta_\delta]=\mathbf P\theta$ with
+      $\mathbf P=(\hat{\mathbf X}^\top\hat{\mathbf X}+\delta\mathbf I)^{-1}\hat{\mathbf X}^\top\hat{\mathbf X}$, so
+      the estimate is biased. In exchange, the estimate has a smaller variance.
+  \end{itemize}
+  \slidenote{Used later:}{regularized logistic regression, and the fit of the output matrix of a
+    structured state space model.}
+\end{frame}
+
+\begin{frame}{$k$-Fold Cross-Validation}
+  Cross-validation selects the regularization parameter $\delta$ by the error on data held out from
+  fitting. We divide the training
+  data into $k$ folds $\mathcal F_1,\ldots,\mathcal F_k$. In round $j$, we fit the model to the examples
+  outside $\mathcal F_j$ and compute the model's mean squared error $\text{MSE}_j(\delta)$ on $\mathcal F_j$:
+  \[
+    \boxed{\text{CV}_k(\delta)=\frac{1}{k}\sum_{j=1}^{k}\text{MSE}_j(\delta),
+      \qquad\delta^\star=\arg\min_\delta\;\text{CV}_k(\delta)}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Held-out data}: the training error is always smallest at $\delta=0$, so the training
+      error cannot choose $\delta$. Each example is used for validation exactly once.
+    \item \hilite{Scaling in each round}: the feature means and standard deviations used for scaling come
+      only from the training folds of that round.
+  \end{itemize}
+  \slidenote{Used later:}{we recommended cross-validation for the regularization parameter of logistic regression.}
+\end{frame}
+
+\begin{frame}{Algorithm: $k$-Fold Cross-Validation}
+  \textbf{Initialize}: Given the training data $\mathcal D_{\text{train}}$ and candidate values of the
+  regularization parameter $\delta$, partition $\mathcal D_{\text{train}}$ into $k$ disjoint folds
+  $\mathcal F_1,\mathcal F_2,\ldots,\mathcal F_k$ of about the same size.
+
+  \vspace{0.4em}
+  For each candidate $\delta$, and for each fold $j=1,\ldots,k$ \textbf{do}:
+  \begin{enumerate}\setlength{\itemsep}{0.45em}
+    \item Use fold $\mathcal F_j$ as the validation set.
+    \item Train the model on the remaining $k-1$ folds, $\mathcal D_{\text{train}}\setminus\mathcal F_j$,
+      with the features scaled using the $k-1$ training folds only.
+    \item Compute the mean squared error $\text{MSE}_j(\delta)$ on the validation fold $\mathcal F_j$.
+  \end{enumerate}
+
+  \vspace{0.4em}
+  \textbf{Output}: the average validation error $\text{CV}_k(\delta)$ of each candidate, and the
+  candidate $\delta^\star$ with the smallest average validation error.
+\end{frame}
+
+\begin{frame}{The Perceptron Convergence Theorem}
+  Example $i$ has features $\mathbf x_i\in\mathbb R^m$, a label $y_i\in\{-1,1\}$, and augmented features
+  $\hat{\mathbf x}_i^\top=(x_{i1},\ldots,x_{im},1)$. With the weights and bias $\theta=(w_1,\ldots,w_m,b)$,
+  the Perceptron predicts $\hat y_i=\texttt{sign}(\hat{\mathbf x}_i^\top\theta)$, with $\texttt{sign}(0)=1$. If some $\theta^\star$ with
+  $\|\theta^\star\|_2=1$ gives the margin $y_i\,\hat{\mathbf x}_i^\top\theta^\star\ge\gamma>0$ for every example, and
+  $R=\max_i\|\hat{\mathbf x}_i\|_2$, the number of updates $k$ from $\theta=\mathbf 0$ satisfies:
+  \[
+    \boxed{k\le\left(\frac{R}{\gamma}\right)^{2}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.2em}
+    \item \hilite{Mistakes and updates}: example $i$ is a mistake when $y_i\,\hat{\mathbf x}_i^\top\theta\le0$.
+      The update $\theta\gets\theta+y_i\,\hat{\mathbf x}_i$ raises the product $y_i\,\hat{\mathbf x}_i^\top\theta$ by $\|\hat{\mathbf x}_i\|_2^2$.
+    \item \hilite{Linear separability}: the margin $\gamma$ exists only for linearly separable data. Other
+      data need a pass limit, because every pass makes a mistake.
+  \end{itemize}
+  \slidenote{Used later:}{logistic regression keeps the Perceptron's decision boundary, and it reports the
+    probability of each label.}
+\end{frame}
+
+\begin{frame}{Algorithm: Online Perceptron Training}
+  \textbf{Initialize}: Given $\mathcal D$, a pass limit $T\ge1$, and a mistake
+  threshold $M$ (e.g., $M=0$), set $\theta=(w_1,\ldots,w_m,b)$ to zero or small
+  random values and the loop counter $t\gets0$.
+
+  \vspace{0.4em}
+  While $\texttt{true}$ \textbf{do}:
+  \begin{enumerate}\setlength{\itemsep}{0.25em}
+    \item Initialize the number of mistakes $\texttt{mistakes}\gets0$.
+    \item For each training example $(\mathbf x,y)\in\mathcal D$, with augmented
+      features $\hat{\mathbf x}$, \textbf{do}:
+      \begin{itemize}\setlength{\itemsep}{0.1em}
+        \item If $y\,\hat{\mathbf x}^\top\theta\le0$, \textbf{then} the example is a
+          mistake. Update $\theta\gets\theta+y\,\hat{\mathbf x}$ and increment
+          $\texttt{mistakes}\gets\texttt{mistakes}+1$.
+      \end{itemize}
+    \item After processing all examples, increment $t\gets t+1$.
+    \item If $\texttt{mistakes}\le M$ \textbf{or} $t\ge T$, \textbf{then} return
+      $\theta$. Otherwise, repeat from step 1.
+  \end{enumerate}
+
+  \vspace{0.3em}
+  The Perceptron is an \hilite{online} algorithm: it looks at one example at a
+  time and updates $\theta$ right after each mistake.
+\end{frame}
+
+\begin{frame}{Logistic Regression}
+  Logistic regression treats the labels $y\in\{-1,1\}$ as states of a Boltzmann distribution, with the
+  energy $E(y,\hat{\mathbf x})=-y\,(\hat{\mathbf x}^\top\theta)$ and the inverse temperature $\beta>0$.
+  With the logistic function $\sigma(z)=1/(1+e^{-z})$, the probability of each label is:
+  \[
+    \boxed{P_{\theta}(y\mid\hat{\mathbf x})=\frac{1}{1+\exp\bigl(-2\beta y\,\hat{\mathbf x}^\top\theta\bigr)}
+      =\sigma\bigl(2\beta y\,\hat{\mathbf x}^\top\theta\bigr)}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.25em}
+    \item \hilite{Class labels}: predicting the more probable label gives the Perceptron's rule,
+      $\hat y=\texttt{sign}(\hat{\mathbf x}^\top\theta)$, with the same decision boundary.
+    \item \hilite{The cross-entropy loss}: maximum likelihood minimizes
+      $J(\theta)=\sum_{i=1}^{n}\log\bigl(1+\exp(-2\beta y_i\,\hat{\mathbf x}_i^\top\theta)\bigr)$, which has
+      no closed-form minimizer in general.
+  \end{itemize}
+  \slidenote{Used later:}{the gene circuit model gives each state of a promoter, where copying a gene starts, a
+    Boltzmann weight.}
+\end{frame}
+
+\begin{frame}{Gradient Descent}
+  Gradient descent minimizes the cross-entropy loss $J(\theta)$ with steps opposite the gradient,
+  $\theta^{(k+1)}=\theta^{(k)}-\alpha(k)\,\nabla J(\theta^{(k)})$, where $\alpha(k)>0$ is the learning rate.
+  With $u_i=2\beta y_i\,\hat{\mathbf x}_i^\top\theta$, the chain rule gives:
+  \[
+    \boxed{\nabla J(\theta)=-2\beta\sum_{i=1}^{n}\bigl(1-\sigma(u_i)\bigr)\,y_i\,\hat{\mathbf x}_i}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Convexity}: the loss $J(\theta)$ is convex, so any local minimum is a global minimum.
+      With $\alpha\le1/L$, where $L=\beta^2\|\hat{\mathbf X}\|_2^2$ and $\|\hat{\mathbf X}\|_2$ is the largest
+      singular value of the data matrix, every step lowers the loss unless the gradient is zero.
+    \item \hilite{Regularization}: for $\delta>0$, the loss with a ridge penalty,
+      $J_\delta(\theta)=J(\theta)+\tfrac{\delta}{2}\|\theta\|_2^2$, has exactly one minimizer, even for
+      linearly separable data.
+  \end{itemize}
+  \slidenote{Used later:}{deep Q-learning trains its Q-network with gradient descent steps on a
+    squared-error loss.}
+\end{frame}
+
+\begin{frame}{Algorithm: Gradient Descent}
+  \textbf{Initialize}: Choose $\theta^{(0)}$ (random or zeros), a
+  learning rate $\alpha(k)>0$, a tolerance $\epsilon>0$, and $\texttt{maxiter}$.
+  Set $\texttt{converged}\gets\texttt{false}$ and $k\gets0$.
+
+  \vspace{0.4em}
+  While not $\texttt{converged}$ \textbf{do}:
+  \begin{enumerate}\setlength{\itemsep}{0.2em}
+    \item Compute the direction $\mathbf d=-\nabla J\bigl(\theta^{(k)}\bigr)$.
+    \item Update $\theta^{(k+1)}=\theta^{(k)}+\alpha(k)\,\mathbf d$.
+    \item Check the stopping criterion:
+      \begin{itemize}\setlength{\itemsep}{0.1em}
+        \item If $\|\theta^{(k+1)}-\theta^{(k)}\|_2\le\epsilon$, \textbf{then} set
+          $\texttt{converged}\gets\texttt{true}$ and return $\theta^{(k+1)}$.
+        \item If $k+1\ge\texttt{maxiter}$, \textbf{then} return $\theta^{(k+1)}$
+          and warn that it did not converge.
+      \end{itemize}
+    \item Increment $k\gets k+1$, and update $\alpha(k)$, if applicable.
+  \end{enumerate}
+
+  \vspace{0.3em}
+  Too large a \hilite{learning rate} may overshoot the minimum. Too small a
+  rate converges slowly. We can also stop when
+  $\|\nabla J(\theta^{(k)})\|_2\le\epsilon$.
+\end{frame}
+
+% ---- the end ---------------------------------------------------------------------
+% Weeks 10-15: decisions, connections, and dynamics. Each result is copied from the deck of the
+% lecture that teaches it, with that deck's notation. The fit-and-forecast algorithm is copied from
+% the L15c example, whose Tasks 2 and 3 give the steps; the L15c deck states them in short form.
+\partframe{The End}{Decisions, Connections, and Dynamics}
+
+\begin{frame}{The Weighted Majority Algorithm}
+  In each round $t$, we predict a binary outcome $y_{t}\in\{-1,1\}$ from the advice of $n$ experts. Each
+  mistake multiplies the weight of expert $i$ by $1-\epsilon$, with $0<\epsilon\le1/2$. With $M_{i}^{(t)}$
+  the mistakes of expert $i$ up to time $t$, and $M^{(t)}$ our mistakes, for every expert $i$:
+  \[
+    \boxed{M^{(t)}\le\frac{2\ln n}{\epsilon}+2(1+\epsilon)\,M_{i}^{(t)}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Regret}: the regret $R(T)$ is our total loss minus that of the best expert in hindsight.
+    \item \hilite{Multiplicative weights}: following one expert drawn in proportion to its weight keeps the
+      regret over $T$ rounds at most $2\sqrt{T\ln n}$, with the learning rate $\eta=\sqrt{\ln n/T}$ and $T\ge4\ln n$.
+  \end{itemize}
+  \slidenote{Builds on:}{the labels $-1$ and $1$ of the Perceptron. Like the Perceptron convergence theorem,
+    the weighted majority bound limits a number of mistakes.}
+\end{frame}
+
+\begin{frame}{Algorithm: Weighted Majority}
+  \textbf{\ink{Initialize:}} given $n$ experts, the number of rounds $T\ge1$, and a learning rate
+  $0<\epsilon\le1/2$, set $w_{i}^{(1)}\gets1$ for each expert $i$.
+
+  \vspace{0.4em}
+  For each round $t=1,2,\ldots,T$ \textbf{do}:
+  \begin{enumerate}\setlength{\itemsep}{0.35em}
+    \item The aggregator (us) predicts with the weighted majority of the experts:
+      \begin{itemize}\setlength{\itemsep}{0.15em}
+        \item If the experts predicting $1$ carry more total weight than the rest, \textbf{then}
+          $\hat{y}_{t}\gets1$.
+        \item Otherwise, $\hat{y}_{t}\gets-1$.
+      \end{itemize}
+    \item The adversary (market) reveals the actual outcome $y_{t}\in\{-1,1\}$.
+    \item Decrease the weights of the experts who predicted incorrectly. For each expert $i$:
+      \begin{itemize}\setlength{\itemsep}{0.15em}
+        \item If expert $i$ predicted incorrectly, \textbf{then} $w_{i}^{(t+1)}\gets w_{i}^{(t)}(1-\epsilon)$.
+        \item Otherwise, $w_{i}^{(t+1)}\gets w_{i}^{(t)}$.
+      \end{itemize}
+  \end{enumerate}
+
+  \vspace{0.4em}
+  Experts that predict well keep their weight, so their share of the vote grows.
+\end{frame}
+
+\begin{frame}{Stochastic Multi-Armed Bandits}
+  A bandit has $K$ arms $a\in\mathcal{A}$ with mean rewards $\mu(a)$, the best being $\mu^{\star}$. In round
+  $t$, the agent pulls arm $a_{t}$ and sees only the reward $r_{t}$ of that arm. The regret is
+  $R(T)=T\mu^{\star}-\sum_{t}r_{t}$ over $T$ rounds. With rewards in $[0,1]$, UCB1 pulls every arm once, and
+  then pulls the arm with the largest upper confidence bound:
+  \[
+    \boxed{a_{t}=\arg\max_{a\in\mathcal{A}}\Bigl\{\bar{\mu}(a)+\sqrt{2\log t/N_{a}}\Bigr\},
+      \qquad \mathbb{E}[R(T)]\le\mathcal{O}\Bigl(\sqrt{KT\log T}\Bigr)}
+  \]
+  where $\bar{\mu}(a)$ is the sample mean of the $N_{a}$ pulls of arm $a$.
+  \begin{itemize}\setlength{\itemsep}{0.35em}
+    \item \hilite{Exploration}: the bonus $\sqrt{2\log t/N_{a}}$ is large for an arm with few pulls. The bounds of explore-first and
+      epsilon-greedy grow faster, like $T^{2/3}$.
+    \item \hilite{Bernoulli arms}: arm $a$ pays $1$ with probability $\theta_{a}$ and $0$ otherwise. After $S$
+      successes and $F$ failures, the prior $\operatorname{Beta}(\alpha,\beta)$ on $\theta_{a}$ becomes
+      $\operatorname{Beta}(\alpha+S,\beta+F)$.
+  \end{itemize}
+  \slidenote{Builds on:}{the regret of online learning. Unlike expert advice, a bandit sees the reward of
+    only the arm it pulls.}
+\end{frame}
+
+\begin{frame}{Algorithm: Thompson Sampling}
+  \textbf{\ink{Initialize:}} given $K$ arms and $T\ge1$ rounds, set $\alpha(a)\gets1$, $\beta(a)\gets1$,
+  $S(a)\gets0$, and $F(a)\gets0$ for each arm $a\in\mathcal{A}$.
+
+  \vspace{0.4em}
+  For $t=1,2,\ldots,T$ \textbf{do}:
+  \begin{enumerate}\setlength{\itemsep}{0.35em}
+    \item Sample $p(a)\sim\operatorname{Beta}\bigl(\alpha(a)+S(a),\,\beta(a)+F(a)\bigr)$ for every arm
+      $a\in\mathcal{A}$, a sampled guess at its success probability $\theta_{a}$.
+    \item Choose the arm with the highest sample, $a_{t}\gets\arg\max_{a\in\mathcal{A}}\{p(a)\}$.
+    \item Pull arm $a_{t}$ and receive $r_{t}\in\{0,1\}$.
+    \item Update $S(a_{t})\gets S(a_{t})+r_{t}$ and $F(a_{t})\gets F(a_{t})+(1-r_{t})$.
+  \end{enumerate}
+
+  \vspace{0.4em}
+  Thompson sampling explores mostly the arms that could still be the best, so it often beats
+  epsilon-greedy.
+\end{frame}
+
+\begin{frame}{Markov Chains and the Stationary Distribution}
+  A Markov chain moves from state $s_{i}$ to state $s_{j}$ in one step with probability $p_{ij}$, entry
+  $(i,j)$ of the transition matrix $\mathbf{P}$, and every row of $\mathbf{P}$ sums to one. The stationary
+  distribution $\bar{\pi}$, a row vector of state probabilities, remains unchanged:
+  \[
+    \boxed{\bar{\pi}=\bar{\pi}\,\mathbf{P}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.35em}
+    \item \hilite{The Markov property}: given the present state, the next state is conditionally independent
+      of the past states.
+    \item \hilite{Power iteration}: in an ergodic chain, every state can be reached from every other state,
+      and the chain is not locked into a cycle. Then $\pi_{k}=\pi_{0}\mathbf{P}^{k}$ converges to $\bar{\pi}$
+      from any start $\pi_{0}$, and $\bar{\pi}$ is the long-run fraction of time in each state.
+  \end{itemize}
+  \slidenote{Builds on:}{eigenvalues, which set how fast the iterative methods for linear systems converge.
+    The gap between the two largest eigenvalue magnitudes of $\mathbf{P}$ sets how fast power iteration
+    converges.}
+\end{frame}
+
+\begin{frame}{Markov Decision Processes and Value Iteration}
+  A Markov decision process (MDP) $\left(\mathcal{S},\mathcal{A},R(s,a),T(s'\,|\,s,a),\gamma\right)$ has
+  the states $\mathcal{S}$, the actions $\mathcal{A}$, the reward $R(s,a)$, the probability $T(s'\,|\,s,a)$ that action $a$ in state $s$ leads
+  to state $s'$, and a discount factor $\gamma\in[0,1)$. Value iteration repeats the Bellman backup:
+  \[
+    \boxed{U_{k+1}(s)=\max_{a\in\mathcal{A}_{s}}\Bigl(R(s,a)+\gamma\sum_{s'\in\mathcal{S}}T(s'\,|\,s,a)\,U_{k}(s')\Bigr)}
+  \]
+  where $\mathcal{A}_{s}$ holds the actions available in state $s$.
+  \begin{itemize}\setlength{\itemsep}{0.35em}
+    \item \hilite{The optimal policy}: the values $U_{k}(s)$ converge to $U^{*}(s)$, the largest expected discounted
+      reward from state $s$. The optimal policy $\pi^{*}(s)$ takes the action that achieves the maximum.
+    \item \hilite{Cost}: each iteration costs $\mathcal{O}\left(|\mathcal{S}|^{2}\,|\mathcal{A}|\right)$
+      operations, and value iteration needs $R$ and $T$.
+  \end{itemize}
+  \slidenote{Builds on:}{the Markov chain, to which an MDP adds actions and rewards.}
+\end{frame}
+
+\begin{frame}{Algorithm: Value Iteration}
+  \textbf{\ink{Initialize:}} given an MDP, a tolerance $\epsilon>0$, and a maximum number of iterations
+  $k_{\max}$, set $k\gets0$, $U_{0}(s)\gets0$ for all $s\in\mathcal{S}$, and
+  $\texttt{converged}\gets\texttt{false}$.
+
+  \vspace{0.3em}
+  While not $\texttt{converged}$ \textbf{do}:
+  \begin{enumerate}\setlength{\itemsep}{0.25em}
+    \item For each state $s\in\mathcal{S}$, compute the Bellman backup $U_{k+1}(s)$.
+    \item Check whether to stop:
+      \begin{itemize}\setlength{\itemsep}{0.1em}
+        \item If $\max_{s\in\mathcal{S}}\left|U_{k+1}(s)-U_{k}(s)\right|\le\epsilon$ \textbf{then} set
+          $\texttt{converged}\gets\texttt{true}$ and return $U^{*}\gets U_{k+1}$.
+        \item Otherwise, if $k+1\ge k_{\max}$ \textbf{then} return $U_{k+1}$ with
+          $\texttt{converged}=\texttt{false}$ and a warning.
+      \end{itemize}
+    \item Increment the iteration counter, $k\gets k+1$.
+  \end{enumerate}
+
+  \vspace{0.3em}
+  \textbf{\ink{Extract Policy:}} for each state $s\in\mathcal{S}$,
+  \[
+    \pi^{*}(s)\gets\arg\max_{a\in\mathcal{A}_{s}}\Bigl(R(s,a)+\gamma\sum_{s'\in\mathcal{S}}T(s'\,|\,s,a)\,U^{*}(s')\Bigr).
+  \]
+\end{frame}
+
+\begin{frame}{Q-Learning}
+  Q-learning estimates the value $Q(s,a)$ of action $a$ in state $s$ without $R$ or $T$. In each
+  experiment, the agent takes action $a$ in state $s$, receives the reward $r$, and moves to $s'$.
+  The agent then updates one entry of its Q-table with the learning rate $0<\alpha\le1$:
+  \[
+    \boxed{Q(s,a)\gets Q(s,a)+\alpha\Bigl(r+\gamma\max_{a'\in\mathcal{A}}Q(s',a')-Q(s,a)\Bigr)}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.25em}
+    \item \hilite{Epsilon-greedy actions}: the agent explores with probability $\epsilon$, and otherwise
+      takes the action with the largest $Q(s,a)$.
+    \item \hilite{Convergence}: in a finite, fixed MDP with bounded rewards, $Q(s,a)$ converges to $Q^{*}(s,a)$ with probability
+      one when each pair outside the absorbing states, which end an episode, is updated infinitely often,
+      and the learning rates of each pair satisfy $\sum_{n}\alpha_{n}=\infty$ and $\sum_{n}\alpha_{n}^{2}<\infty$.
+  \end{itemize}
+  \slidenote{Builds on:}{the Bellman backup of value iteration, and the epsilon-greedy rule of bandits.}
+\end{frame}
+
+\begin{frame}{Algorithm: Q-Learning}
+  \small
+  \textbf{\ink{Initialize:}} given $\mathcal{S}$, $\mathcal{A}$, the absorbing states, $0\le\gamma<1$,
+  $0<\alpha\le1$, $0\le\epsilon\le1$, a number of episodes $N\ge1$, and a step limit $d\ge1$, set
+  $Q(s,a)\gets0$ for all $s$ and $a$.
+
+  \vspace{0.3em}
+  For $i=1$ to $N$ \textbf{do}:
+  \begin{enumerate}\setlength{\itemsep}{0.2em}
+    \item Choose a starting state $s$ that is not absorbing, and set $t\gets0$.
+    \item While $s$ is not absorbing and $t<d$ \textbf{do}:
+      \begin{itemize}\setlength{\itemsep}{0.15em}
+        \item Choose the action $a$: roll a random number $p\in[0,1]$.
+          \begin{itemize}\setlength{\itemsep}{0em}
+            \item If $p\le\epsilon$ \textbf{then} choose $a\in\mathcal{A}$ uniformly at random (exploration).
+            \item Otherwise, choose $a\gets\arg\max_{a'\in\mathcal{A}}Q(s,a')$ (exploitation).
+          \end{itemize}
+        \item Take action $a$, and observe $r$ and $s'$ from the world.
+        \item Update $Q(s,a)\gets Q(s,a)+\alpha\left(r+\gamma\max_{a'\in\mathcal{A}}Q(s',a')-Q(s,a)\right)$.
+        \item Update $s\gets s'$ and $t\gets t+1$.
+      \end{itemize}
+  \end{enumerate}
+
+  \vspace{0.3em}
+  \textbf{\ink{Extract Policy:}} for each $s\in\mathcal{S}$, compute $\pi(s)\gets\arg\max_{a\in\mathcal{A}}Q(s,a)$.
+\end{frame}
+
+\begin{frame}{Deep Q-Learning}
+  A Q-network $Q_{\theta}(s,a)$ with parameters $\theta$ replaces the Q-table. Each training step draws a
+  mini-batch of $N_{\text{batch}}$ transitions $(s_{i},a_{i},r_{i},s_{i}',d_{i})$, with the done flag
+  $d_{i}=1$ if $s_{i}'$ is absorbing and $0$ otherwise, and takes one gradient descent step on the loss:
+  \[
+    \boxed{y_{i}=r_{i}+\gamma\,(1-d_{i})\max_{a'\in\mathcal{A}}Q_{\theta^{-}}(s_{i}',a'),
+      \qquad \mathcal{L}(\theta)=\frac{1}{2N_{\text{batch}}}\sum_{i=1}^{N_{\text{batch}}}\bigl(y_{i}-Q_{\theta}(s_{i},a_{i})\bigr)^{2}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.35em}
+    \item \hilite{The replay buffer}: the buffer $\mathcal{D}$ stores the most recent $M$ transitions, and
+      its random mini-batches mix experience from many episodes.
+    \item \hilite{The target network}: the frozen copy $Q_{\theta^{-}}$ computes the targets $y_{i}$. Every
+      $C$ steps, the algorithm copies $\theta^{-}\gets\theta$.
+  \end{itemize}
+  \slidenote{Builds on:}{the Q-learning update, gradient descent, and the first-in-first-out order of a
+    queue: a full replay buffer removes its oldest transition first.}
+\end{frame}
+
+\begin{frame}{Algorithm: Deep Q-Learning}
+  \small
+  \textbf{\ink{Initialize:}} given a Q-network $Q_{\theta}(s,a)$ and a step limit $t_{\max}$ per episode, set
+  $\theta$ to zeros for a linear network or to small random values for a deep network, and copy the
+  parameters to the target network, $\theta^{-}\gets\theta$. Start with an empty replay buffer $\mathcal{D}$
+  and a total step counter $\tau\gets0$.
+
+  \vspace{0.2em}
+  For each of the $N$ episodes \textbf{do}:
+  \begin{enumerate}\setlength{\itemsep}{0.1em}
+    \item Choose a starting state $s$ that is not absorbing, and set the step counter $t\gets0$.
+    \item While $s$ is not absorbing and $t<t_{\max}$ \textbf{do}:
+      \begin{enumerate}\setlength{\itemsep}{0.05em}
+        \item Choose the action $a$: draw $\rho$ uniformly from $[0,1]$. If $\rho\le\epsilon$ \textbf{then}
+          choose $a\in\mathcal{A}$ uniformly at random. Otherwise, choose $a\gets\arg\max_{a'\in\mathcal{A}}Q_{\theta}(s,a')$.
+        \item Take action $a$, and observe $r$, $s'$, and the done flag $d$ from the world.
+        \item Store $(s,a,r,s',d)$ in $\mathcal{D}$, and remove the oldest transition if $\mathcal{D}$ holds
+          more than $M$.
+        \item Update the counters, $t\gets t+1$ and $\tau\gets\tau+1$.
+        \item If $\mathcal{D}$ holds at least $N_{\text{warm}}$ transitions, the warm-up size, \textbf{then}
+          take one training step.
+        \item If $\tau$ is a multiple of $C$ \textbf{then} copy $\theta^{-}\gets\theta$.
+        \item Update the state, $s\gets s'$.
+      \end{enumerate}
+  \end{enumerate}
+
+  \vspace{0.1em}
+  \textbf{\ink{Extract Policy:}} for any state $s$, compute $\pi(s)\gets\arg\max_{a\in\mathcal{A}}Q_{\theta}(s,a)$.
+\end{frame}
+
+\begin{frame}{RESTful Web Services}
+  A web service lets machines interact over a network. A client sends a request, and a server answers
+  with a response. Representational State Transfer (REST) organizes a service around resources, items of
+  data that each have their own URL, and each request carries all the information that the server needs.
+  \begin{itemize}\setlength{\itemsep}{0.6em}
+    \item \hilite{The request}: a request has a method, a URL, headers, and an optional body. The methods
+      POST, GET, PUT or PATCH, and DELETE create, read, update, and delete a resource.
+    \item \hilite{The response}: a response has a status code, headers, and an optional body, typically in
+      JavaScript Object Notation (JSON), a text format of objects, arrays, and values. A \texttt{2xx} code
+      means success, a \texttt{4xx} code a client error, and a \texttt{5xx} code a server failure.
+  \end{itemize}
+  \slidenote{Builds on:}{the dictionaries and vectors of the first weeks. A parsed JSON object becomes a
+    dictionary, and a parsed array becomes a vector.}
+\end{frame}
+
+\begin{frame}{The Model Context Protocol}
+  The Model Context Protocol (MCP) is an open standard that connects applications that use a large
+  language model (LLM) to tools. A server offers tools, and the host, the application that the user works
+  with, runs one client for each server.
+  \begin{itemize}\setlength{\itemsep}{0.6em}
+    \item \hilite{The request}: a JSON-RPC 2.0 request carries \texttt{jsonrpc}, an \texttt{id}, the
+      \texttt{method} to run, and its \texttt{params}. The methods \texttt{tools/list} and
+      \texttt{tools/call} list each tool's name, description, and input schema, and call a tool. A client
+      first discovers a server with \texttt{server/discover}, or with \texttt{initialize} in older versions.
+    \item \hilite{The response}: a response repeats the \texttt{id}, and carries a \texttt{result} or an
+      \texttt{error}. A tool that fails while it runs returns a result with \texttt{isError} set to \texttt{true}.
+  \end{itemize}
+  \slidenote{Builds on:}{REST and JSON. The tools of our MCP servers call the National Weather Service API and
+    the Federal Reserve Economic Data (FRED) API over HTTPS.}
+\end{frame}
+
+\begin{frame}{Linear State Space Models and Stability}
+  A linear time-invariant model $\dot{\mathbf{x}}=\mathbf{A}\mathbf{x}+\mathbf{B}\mathbf{u}$ has the state
+  $\mathbf{x}\in\mathbb{R}^{n}$, the input $\mathbf{u}\in\mathbb{R}^{d}$, the state matrix $\mathbf{A}$, and
+  the input matrix $\mathbf{B}$. With $\mathbf{u}_{k}$ held over each step $\Delta t$, the state follows
+  $\mathbf{x}_{k}=\bar{\mathbf{A}}\mathbf{x}_{k-1}+\bar{\mathbf{B}}\mathbf{u}_{k}$, when the inverses exist:
+  \[
+    \boxed{\begin{aligned}
+      \text{bilinear discretization:}&\quad\bar{\mathbf{A}}=\left(\mathbf{I}-\tfrac{\Delta t}{2}\mathbf{A}\right)^{-1}\left(\mathbf{I}+\tfrac{\Delta t}{2}\mathbf{A}\right), &&\bar{\mathbf{B}}=\left(\mathbf{I}-\tfrac{\Delta t}{2}\mathbf{A}\right)^{-1}\Delta t\,\mathbf{B}\\
+      \text{zero-order hold:}&\quad\bar{\mathbf{A}}=e^{\mathbf{A}\Delta t}, &&\bar{\mathbf{B}}=\mathbf{A}^{-1}\left(e^{\mathbf{A}\Delta t}-\mathbf{I}\right)\mathbf{B}
+    \end{aligned}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.2em}
+    \item \hilite{Stability}: without an input, and with $n$ independent eigenvectors, the state is a sum of modes $c_{i}e^{\lambda_{i}t}\mathbf{v}_{i}$,
+      one for each eigenvalue $\lambda_{i}$ and eigenvector $\mathbf{v}_{i}$ of $\mathbf{A}$. The steady state
+      $\mathbf{x}=\mathbf{0}$ is stable when every eigenvalue has a negative real part.
+    \item \hilite{Discrete stability}: each eigenvalue $\lambda$ of $\mathbf{A}$ becomes $\bar{\lambda}$, and
+      $|\bar{\lambda}|<1$ exactly when $\mathrm{Re}(\lambda)<0$.
+  \end{itemize}
+  \slidenote{Builds on:}{eigenvalues, from principal component analysis and the convergence of iterative
+    methods for linear systems.}
+\end{frame}
+
+\begin{frame}{Explicit Euler and Its Stability Limit}
+  An initial value problem asks for the state $\mathbf{x}(t)$, given
+  $\dot{\mathbf{x}}=\mathbf{f}(\mathbf{x},\mathbf{u})$ and $\mathbf{x}(t_{0})=\mathbf{x}_{0}$. Explicit Euler
+  holds the right-hand side at its value at the start of each step, and its computed state
+  $\hat{\mathbf{x}}_{k}$ approximates $\mathbf{x}(t_{k})$. Euler keeps a decaying mode, with eigenvalue
+  $\lambda$ of the Jacobian at a steady state, decaying only for small enough steps $\Delta t$:
+  \[
+    \boxed{\hat{\mathbf{x}}_{k+1}=\hat{\mathbf{x}}_{k}+\Delta t\,\mathbf{f}(\hat{\mathbf{x}}_{k},\mathbf{u}(t_{k})),
+      \qquad 0<\Delta t<\frac{-2\operatorname{Re}\lambda}{|\lambda|^{2}}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.35em}
+    \item \hilite{Error}: Euler is first order, with local error $O(\Delta t^{2})$ and global error
+      $O(\Delta t)$.
+    \item \hilite{The stability limit}: each step multiplies the amplitude of the mode by $1+\Delta t\lambda$,
+      whose magnitude must stay below one. The smallest bound over all the modes is the stability limit.
+  \end{itemize}
+  \slidenote{Builds on:}{the linearization of a nonlinear model about a steady state, and the eigenvalues of
+    its Jacobian.}
+\end{frame}
+
+\begin{frame}{The Classical Fourth-Order Runge–Kutta Method}
+  A Runge–Kutta method steps along a weighted average of several evaluations of the right-hand side, called
+  stages. The classical fourth-order method (RK4) evaluates the right-hand side at the start of the step, twice at the midpoint, and at the end:
+  \begin{align*}
+    \mathbf{k}_{1} &= \mathbf{f}(\hat{\mathbf{x}}_{k},\mathbf{u}(t_{k})), &
+    \mathbf{k}_{2} &= \mathbf{f}\left(\hat{\mathbf{x}}_{k}+\tfrac{\Delta t}{2}\mathbf{k}_{1},\,\mathbf{u}(t_{k}+\tfrac{\Delta t}{2})\right),\\
+    \mathbf{k}_{3} &= \mathbf{f}\left(\hat{\mathbf{x}}_{k}+\tfrac{\Delta t}{2}\mathbf{k}_{2},\,\mathbf{u}(t_{k}+\tfrac{\Delta t}{2})\right), &
+    \mathbf{k}_{4} &= \mathbf{f}(\hat{\mathbf{x}}_{k}+\Delta t\,\mathbf{k}_{3},\,\mathbf{u}(t_{k+1}))
+  \end{align*}
+  \[
+    \boxed{\hat{\mathbf{x}}_{k+1}=\hat{\mathbf{x}}_{k}+\frac{\Delta t}{6}\left(\mathbf{k}_{1}+2\mathbf{k}_{2}+2\mathbf{k}_{3}+\mathbf{k}_{4}\right)}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.35em}
+    \item \hilite{Accuracy}: RK4 is fourth order, with global error $O(\Delta t^{4})$.
+    \item \hilite{Cost}: each RK4 step costs four evaluations of the right-hand side.
+  \end{itemize}
+  \slidenote{Builds on:}{explicit Euler, the Runge–Kutta method with one stage.}
+\end{frame}
+
+\begin{frame}{Structured State Space Models}
+  A structured state space model, $\dot{\mathbf{x}}=\mathbf{A}\mathbf{x}+\mathbf{B}u$ and
+  $\hat{y}=\mathbf{C}\mathbf{x}$, has a hidden state $\mathbf{x}\in\mathbb{R}^{h}$, a one-channel input $u$,
+  and a predicted output $\hat{y}$. The HiPPO-LegS rule, high-order polynomial projection with scaled Legendre polynomials, fixes the entries of $\mathbf{A}$ and $\mathbf{B}$:
+  \[
+    \boxed{a_{ik}=\begin{cases}-\sqrt{(2i-1)(2k-1)} & \text{if } i>k\\ -i & \text{if } i=k\\ 0 & \text{if } i<k\end{cases},\qquad b_{i}=\sqrt{2i-1},\qquad i,k=1,\dots,h}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.2em}
+    \item \hilite{Fading memory}: the eigenvalues of $\mathbf{A}$ are $-1,\dots,-h$, and the model is stable.
+      From $\mathbf{x}_{0}=\mathbf{0}$, the hidden state
+      $\mathbf{x}_{k}=\sum_{j=1}^{k}\bar{\mathbf{A}}^{\,k-j}\bar{\mathbf{B}}\,u_{j}$ weights older inputs less.
+    \item \hilite{The output matrix}: ridge regression fits $\mathbf{C}$ in one linear solve.
+  \end{itemize}
+  \slidenote{Builds on:}{linear state space models, their two discretizations, and ridge regression.}
+\end{frame}
+
+\begin{frame}{Algorithm: Fit and Forecast with a LegS Model}
+  \small
+  \textbf{\ink{Initialize:}} given the measured samples $\mathbf{u}_{1},\dots,\mathbf{u}_{T}$, the discrete
+  matrices $\bar{\mathbf{A}}$ and $\bar{\mathbf{B}}$, and the regularization parameter $\delta$, set
+  $\mathbf{x}_{0}\gets\mathbf{0}$.
+  \begin{enumerate}\setlength{\itemsep}{0.1em}
+    \item \hilite{Pair}: for $k=1,\dots,T-1$ \textbf{do}: pair the input $\mathbf{u}_{k}$ with the output
+      $\mathbf{y}_{k}\gets\mathbf{u}_{k+1}$. Keep the first $n$ rows for training, and the rest for testing.
+    \item \hilite{Step}: for $k=1,\dots,T-1$ \textbf{do}: compute
+      $\mathbf{x}_{k}\gets\bar{\mathbf{A}}\mathbf{x}_{k-1}+\bar{\mathbf{B}}\mathbf{u}_{k}$.
+    \item \hilite{Fit}: stack $\mathbf{x}_{1},\dots,\mathbf{x}_{n}$ as the rows of $\mathbf{X}$ and
+      $\mathbf{y}_{1},\dots,\mathbf{y}_{n}$ as the rows of $\mathbf{Y}$, and solve
+      $\mathbf{C}^{\top}\gets\left(\mathbf{X}^{\top}\mathbf{X}+\delta\,\mathbf{I}\right)^{-1}\mathbf{X}^{\top}\mathbf{Y}$.
+    \item \hilite{Forecast}: for each test row $k=n+1,\dots,T-1$ \textbf{do}: compute
+      $\hat{\mathbf{u}}_{k+1}\gets\mathbf{C}\mathbf{x}_{k}$.
+  \end{enumerate}
+  \textbf{\ink{Fed-back forecast:}} after the last measured sample $\mathbf{u}_{m}$ of the training part, for
+  $k=m,\dots,T-1$ \textbf{do}:
+  \begin{enumerate}\setlength{\itemsep}{0.1em}
+    \item \hilite{Forecast}: compute $\hat{\mathbf{u}}_{k+1}\gets\mathbf{C}\mathbf{x}_{k}$.
+    \item \hilite{Feed back}: step with the forecast as the input,
+      $\mathbf{x}_{k+1}\gets\bar{\mathbf{A}}\mathbf{x}_{k}+\bar{\mathbf{B}}\,\hat{\mathbf{u}}_{k+1}$.
+  \end{enumerate}
+  \textbf{\ink{Output:}} the output matrix $\mathbf{C}$, the one-step forecasts
+  $\hat{\mathbf{u}}_{n+2},\dots,\hat{\mathbf{u}}_{T}$, and the fed-back forecast
+  $\hat{\mathbf{u}}_{m+1},\dots,\hat{\mathbf{u}}_{T}$.
+\end{frame}
+
+% ---- the example ----------------------------------------------------------------
+\partframe{A Market on a Social Graph}{Graphs, Queues, and Hidden Colors}
+
+\begin{frame}{Example: Traders on a Social Graph}
+  \begin{center}
+    \includegraphics[height=0.54\textheight]{assets/Fig-Hidden-Attention.pdf}
+  \end{center}
+  Trader $i$ follows several traders and looks at some of them more often than others. Inside, trader $i$
+  keeps a hidden color, and its followers see only Buy, Hold, or Sell.
+  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
+\end{frame}
+
+\begin{frame}{Example: Graphs and Traders}
+  We build four kinds of graphs and two kinds of traders:
+  \begin{itemize}\setlength{\itemsep}{0.35em}
+    \item \hilite{Social graphs} decide whose Buy, Hold, or Sell intentions each trader can see:
+      \begin{itemize}\setlength{\itemsep}{0.15em}
+        \item On a grid, each trader follows its four nearest neighbors.
+        \item On a random graph, each trader follows traders chosen at random.
+        \item On a preferential-attachment graph, new traders prefer to follow traders with many followers,
+          and a few early traders become hubs.
+        \item A small-world graph is a ring of nearest neighbors with a few random shortcuts.
+      \end{itemize}
+    \item \hilite{Social traders} follow other traders on the graph. A policy, as in an MDP, moves each hidden color.
+    \item \hilite{Price-sensitive traders} follow no one and read only the price $P$. Each price-sensitive trader acts
+      only when the price lies outside a band around its own moving average.
+  \end{itemize}
+  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
+\end{frame}
+
+\begin{frame}{Example: Queues and the Dealer}
+  \begin{center}
+    \includegraphics[width=0.88\textwidth]{assets/Fig-Queues-Dealer.pdf}
+  \end{center}
+  Orders wait in a buy queue and a sell queue, where a Buy and a Sell at the front trade one share. The
+  dealer fills the orders left over at a price that keeps the product of its cash and its shares fixed.
+  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
+\end{frame}
+
+\begin{frame}{Example: A Panic on Four Kinds of Graphs}
+  \begin{center}
+    \includegraphics[height=0.48\textheight]{assets/Fig-Panic-Run.pdf}
+  \end{center}
+  The most-followed social traders intend to sell in every step for a few steps. The price
+  falls on every graph, and a long sell queue builds only on the preferential-attachment graph.
+  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
+\end{frame}
+
+% ---- next steps -------------------------------------------------------------------
+\begin{frame}{Next Steps}
+  Our market holds three ideas that CHEME 5820 develops into neural networks:
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Hidden states}: a trader's hidden color is a hidden state, a memory of its past inputs
+      that its followers cannot see. Recurrent neural networks and long short-term memory (LSTM) networks keep a hidden state.
+    \item \hilite{Attention}: the chance that a trader looks at each trader it follows is an attention
+      weight. Transformers compute attention weights that decide how much each output reads from each
+      input.
+    \item \hilite{Graphs}: a graph neural network updates a vector of numbers at each node from the
+      vectors of the node's neighbors. On a molecular graph of atoms and bonds, graph neural networks
+      \href{https://arxiv.org/abs/1704.01212}{predict the properties of molecules}.
+  \end{itemize}
+
+  \vspace{0.4em}
+  Our traders are handed their weights. A neural network learns its weights from data.
+  \slidenote{Next:}{\href{\rosterlink}{CHEME 5820, Machine Learning and Artificial Intelligence Methods
+    for Engineers, Spring 2027}}
+\end{frame}
+
+\begin{frame}
+  \vfill
+  \begin{center}
+    {\fontsize{30}{36}\selectfont\vnheavy\color{vnslideink}Thank You!\par}
+  \end{center}
+  \vfill
+\end{frame}
+
+\end{document}

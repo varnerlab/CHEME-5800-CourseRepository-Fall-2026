@@ -39,30 +39,16 @@ if !isdefined(@__MODULE__, :CHEME5800_BOOTSTRAP_LOADED) ||
     include(joinpath(@__DIR__, "..", "..", "..", "Include.jl"))
 end
 
-# `Week16Core` holds this meeting's own source. It is wrapped in a module so that
-# the guard below has a name meaning "this file's contents", and so that a
-# student stub and a reference solution declaring the same module name stay
-# drop-in interchangeable between the notebook and the validation suite.
-if !isdefined(@__MODULE__, :Week16Core)
-    include(joinpath(@__DIR__, "..", "src", "Week16Core.jl"))
-end
-
 
 # --- 3. IMPORTS --------------------------------------------------------------
-# Everything this meeting brings into scope. One `using` per line so each can
-# be annotated and each shows up on its own line in a diff.
-#
-# Already imported by the root bootstrap above, listed so this block is the
-# whole picture rather than most of it:
-#   VLDataScienceMachineLearningPackage   the course package
-#
-# Standard library:
-using Test          # @test / @testset for the checks in the notebook
-#
-# Packages:
-using DataFrames    # tabular records held as columns
-using PrettyTables  # formatted table output in the notebook
-#
-# This meeting's own source, included above. The leading dot means "a module
-# defined here", as opposed to an installed package of the same name:
-using .Week16Core   # from the include in section 2
+# The bootstrap above imports the course package, including the social-graph
+# market: MyTraderPolicyModel, MySocialGraphModel, MySocialMarketModel, and simulate.
+
+using LinearAlgebra # matrix and vector work
+using Statistics # mean and median of the market records
+using Random # seeded random numbers, so a run can be repeated
+using Test # assertions in the meeting validation suite
+using DataFrames # the step-by-step market record is a DataFrame
+using PrettyTables # formatted tables in the notebooks
+using CSV # reads the saved SPY one-minute bars
+using Plots # the price, queue, and spreading figures

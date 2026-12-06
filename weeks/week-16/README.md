@@ -1,18 +1,24 @@
-# Week 16 — Course synthesis and transition to CHEME 5820
+# Week 16 — The end of the beginning
 
-The final synchronous meeting organizes the semester around a complete
-computational claim: question, representation, method, evidence, and limitations.
-It also makes the prerequisite boundary explicit so students can see what Fall
-5800 supplies and what Spring 5820 extends.
+The last lecture looks back at the course in three parts: how a computer stores data and runs
+algorithms, linear algebra and learning from data, and decisions, connections, and dynamics. A key
+results deck lists the key results and algorithms of each part.
+
+The lecture then builds one last model, a market of traders on a social graph. Each social trader
+carries a hidden color, which its policy moves from what the traders it follows intend to do.
+Orders wait in a buy queue and a sell queue, and a dealer fills the orders left over. The example builds
+the market, runs it closed and open, and starts a panic among the most-followed traders on four kinds of
+graphs. The lecture closes with next steps toward CHEME 5820.
 
 | Session | Schedule | Repository disposition |
 |---|---|---|
-| L16a | Fall synthesis and CHEME 5820 transition | [Notebook](L16a/CHEME-5800-L16a-Lecture-CourseSynthesis-Fall-2026.ipynb) |
+| L16a | The end of the beginning: the course in three parts, and a market on a social graph | [Lecture](L16a/CHEME-5800-L16a-Lecture-TheEndOfTheBeginning-Fall-2026.ipynb) · [Example](L16a/CHEME-5800-L16a-Example-SocialGraphMarket-Fall-2026.ipynb) · [Key results deck](L16a/slides/CHEME-5800-L16a-Slides-Fall-2026.pdf) |
 | L16b–L16d | Semester complete | No class |
 
-This is a synthesis meeting, not a compressed neural-networks lecture. Kernels,
-neural architectures, embeddings, state-space models, spiking models, and deep
-reinforcement learning remain Spring 5820 material.
+The market code lives in the course package (`code/src/SocialMarket.jl`). The market extends the
+[Wolfram market](https://github.com/varnerlab/Wolfram-markets-abm-paper), and the hidden-color figure
+is adapted from a CHEME 5660 figure. The deck's LaTeX source and build instructions are in the
+[slides folder](L16a/slides/README.md).
 
 ## Instructor validation
 

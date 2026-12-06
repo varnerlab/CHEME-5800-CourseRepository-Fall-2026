@@ -1,0 +1,72 @@
+% L16a: the two queues and the dealer of the market on a social graph. One step, in four numbered parts, as in
+% step! of code/src/SocialMarket.jl: (1) each intention joins the back of its queue if the trader can back it,
+% (2) orders that waited tau steps are canceled, (3) a Buy and a Sell at the fronts trade one share with each
+% other at the dealer's price, and (4) the dealer fills up to L orders left in the queues, one share at a time,
+% keeping the product of its cash and shares fixed. Schematic only, no results.
+%
+% Drawn on December 5, 2026 with schematic-style.tex (a copy of the CHEME 5660 L15b schematic style) and the
+% Buy, Hold, and Sell palette of the 5660 L12b Wolfram market, which theme_svg.py maps.
+\documentclass[tikz,border=6pt]{standalone}
+\input{schematic-style.tex}
+\definecolor{buyblue}{HTML}{0072B2}
+\definecolor{sellorange}{HTML}{D55E00}
+\definecolor{buyfill}{HTML}{E0EEF6}
+\definecolor{sellfill}{HTML}{F9E7D9}
+\definecolor{holdgray}{HTML}{AAAAAA}
+\definecolor{holdfill}{HTML}{F5F5F5}
+
+\begin{document}
+\begin{tikzpicture}[
+  slot/.style={rectangle, rounded corners=2pt, line width=0.9pt, minimum size=0.55cm, inner sep=0pt},
+  empty/.style={slot, draw=holdgray, fill=holdfill, dash pattern=on 2pt off 1.5pt},
+  buy/.style={slot, draw=buyblue, fill=buyfill},
+  sell/.style={slot, draw=sellorange, fill=sellfill},
+  stepno/.style={circle, draw=vnink, fill=white, line width=0.8pt, inner sep=0pt, minimum size=4.2mm,
+               font=\sffamily\scriptsize},
+  lab/.style={font=\sffamily\small},
+  gone/.style={draw=gdgray, line width=0.8pt, dash pattern=on 3pt off 2pt, -{Latex[length=2.0mm, width=1.5mm]}},
+]
+  % ---------------------------------------------------------------- the traders who intend to buy or sell
+  \node[sumbox, minimum width=2.6cm, minimum height=1.5cm] (who) at (0, 2) {traders who\\intend to buy\\or sell};
+
+  % ---------------------------------------------------------------- the two queues: back on the left, front on the right
+  \def\qx{3.6}\def\dq{0.68}
+  \foreach \k in {0,...,5} {
+    \pgfmathsetmacro{\xx}{\qx + \k*\dq}
+    \ifnum\k<2 \node[empty] at (\xx, 3.2) {};\else \node[buy] (b\k) at (\xx, 3.2) {};\fi
+    \ifnum\k<4 \node[empty] at (\xx, 0.8) {};\else \node[sell] (s\k) at (\xx, 0.8) {};\fi
+  }
+  \node[lab, text=buyblue, anchor=south] at (\qx + 2.5*\dq, 3.62) {buy queue};
+  \node[lab, text=sellorange, anchor=north] at (\qx + 2.5*\dq, 0.38) {sell queue};
+  \node[note, anchor=north] at (\qx, 2.85) {back};
+  \node[note, anchor=south] at (\qx, 1.15) {back};
+  \node[note, anchor=north] at (\qx + 5*\dq, 2.85) {front};
+  \node[note, anchor=south] at (\qx + 5*\dq, 1.15) {front};
+
+  % (1) each intention joins the back of its queue, if the trader can back it
+  \draw[flow] (who.north east) to[out=40, in=180] (\qx - 0.38, 3.2);
+  \draw[flow] (who.south east) to[out=-40, in=180] (\qx - 0.38, 0.8);
+  \node[stepno] at (1.75, 2.0) {1};
+  \node[note, anchor=west, align=left] at (1.95, 2.0) {a Buy needs the cash for one share,\\a Sell needs a share};
+
+  % (2) an order that waited tau steps is canceled
+  \draw[gone] (b5.north) -- ++(0, 0.85);
+  \node[stepno] at (\qx + 5*\dq + 0.32, 4.45) {2};
+  \node[note, anchor=west] at (\qx + 5*\dq + 0.5, 4.45) {canceled after waiting $\tau$ steps};
+
+  % (3) a Buy and a Sell at the fronts trade one share with each other
+  \node[stepno, minimum size=8mm, font=\sffamily\small] (match) at (9.0, 2) {3};
+  \draw[flow] (b5.east) to[out=0, in=110] (match.north west);
+  \draw[flow] (s5.east) to[out=0, in=-110] (match.south west);
+  \node[note, anchor=west, align=left] at (9.55, 2) {a Buy and a Sell\\trade one share\\at the price $P$};
+
+  % (4) the dealer fills the orders left in the queues
+  \node[sumbox, minimum width=3.0cm, minimum height=1.9cm] (dealer) at (13.4, 2)
+    {\textbf{dealer}\\[2pt]cash $W$, shares $Q$\\[2pt]price $P=W/Q$};
+  \draw[flow] (b5.north east) to[out=30, in=150] (dealer.north west);
+  \draw[flow] (s5.south east) to[out=-30, in=-150] (dealer.south west);
+  \node[stepno] at (11.2, 3.85) {4};
+  \node[note, anchor=south, align=center] at (13.4, 3.25) {fills up to $L$ orders left over,\\keeping $W\,Q$ fixed};
+
+\end{tikzpicture}
+\end{document}

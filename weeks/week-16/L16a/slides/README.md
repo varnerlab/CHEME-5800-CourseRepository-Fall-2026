@@ -1,0 +1,38 @@
+# L16a key results slides
+
+[PDF deck](CHEME-5800-L16a-Slides-Fall-2026.pdf) · [Editable LaTeX source](CHEME-5800-L16a-Slides-Fall-2026.tex)
+
+The 55-slide deck lists the key results and algorithms of the course in three parts, in the shape of the CHEME 5660 key results deck. Most result slides state one result in a box, with at most two bullets on what the result means; the slides on REST and MCP describe a request and a response instead. On the beginning and the middle, a "Used later" note says where the course used the result again. On the end, a "Builds on" note names the earlier results that each tool uses. The deck closes with four slides on the [market example](../CHEME-5800-L16a-Example-SocialGraphMarket-Fall-2026.ipynb), Next Steps, and a closing slide.
+
+**Review status:** Built on December 5, 2026. The deck has no overfull or underfull boxes. It has not yet been reviewed by the instructor.
+
+The style files and Cornell seal are copied unchanged from L15a. The deck keeps their 16:9 format, typography, palette, title page, and footer.
+
+## Build
+
+From this directory:
+
+```sh
+make
+```
+
+Requirements: XeLaTeX and `latexmk`. The PDF is written here; intermediate files go to the repository's ignored `build/slides/L16a/` directory.
+
+`make figures` copies the three figures into `assets/`. Fig-Hidden-Attention and Fig-Queues-Dealer are the light TikZ PDFs of the lecture's figures. Fig-Panic-Run is the panic figure of the example: the `make` command in [its folder](../figs/Fig-Panic-Run/) runs the example notebook with its default settings and saves the figure.
+
+`make clean` removes intermediate LaTeX files. `make distclean` also removes the generated deck PDF.
+
+## Slides
+
+| Slides | Material |
+|---|---|
+| 1–2 | Title, and the course in three parts |
+| 3–15 | The beginning: numbers in base b, floating-point numbers, stacks, queues, and recursion, quicksort, graphs and their storage, breadth-first search, shortest paths, Dijkstra's algorithm, Bellman–Ford, maximum flow and minimum cut, Ford–Fulkerson, and linear programs and duality |
+| 16–29 | The middle: flux balance analysis, iterative methods and the spectral radius, the general iterative method, the singular value decomposition, ordinary least squares, ridge regression, k-fold cross-validation and its algorithm, the Perceptron convergence theorem, online Perceptron training, logistic regression, and gradient descent and its algorithm |
+| 30–48 | The end: the weighted majority algorithm, stochastic multi-armed bandits, Thompson sampling, Markov chains, Markov decision processes and value iteration, Q-learning, deep Q-learning, RESTful web services, the Model Context Protocol, linear state space models, explicit Euler, the classical fourth-order Runge–Kutta method, structured state space models, and the fit and forecast of a LegS model |
+| 49–53 | The market example: traders on a social graph, the four kinds of graphs and two kinds of traders, the queues and the dealer, and a panic on four kinds of graphs |
+| 54–55 | Next Steps, and the closing slide |
+
+## Sources
+
+Each result is copied, with its notation, from the deck of the lecture that teaches it (`weeks/week-NN/L*/slides/`). The weeks without a deck are written from their notebooks: types, floating-point numbers, text, stacks and queues, and recursion from the week 1 to 3 lectures, quicksort and breadth-first search from their algorithm notebooks, ridge regression and cross-validation from the L8c lecture and the L8d lab, and the fit and forecast of a LegS model from the L15c example. Where two sources use different symbols, each slide keeps the notation of its own source; for example, **S** is the stoichiometric matrix on the flux balance analysis slide and the matrix of singular values on the SVD slides.

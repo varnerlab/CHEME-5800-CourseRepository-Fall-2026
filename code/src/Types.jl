@@ -89,6 +89,13 @@
 #   MyModernHopfieldNetworkModel        a modern Hopfield network [AbstractlHopfieldNetworkModel]
 # Utility functions (no course notebook uses this):
 #   VLLinearUtilityFunction             a linear utility function U(x) = α₁⋅x₁ + α₂⋅x₂ + ... [AbstractUtilityFunctionType]
+# Social-graph market (week 16, L16a):
+#   MyTraderPolicyModel                 a trader's policy: a base rule for each middle color, and the ladder table [no family]
+#   GridSocialGraph, RandomSocialGraph, PreferentialSocialGraph, SmallWorldSocialGraph   graph kinds [AbstractSocialGraphKind]
+#   MySocialGraphModel                  whom each trader follows, and the chance it looks [no family]
+#   MyOrderModel                        one order in a queue [no family]
+#   MyDealerModel                       the constant-product dealer that sets the price [no family]
+#   MySocialMarketModel                 the market: graph, policies, dealer, trader colors, budgets, and the two queues [no family]
 #
 # Three more types live in the file of the functions that use them: WeightedEdge in
 # ShortestPathAlgorithms.jl (L4c), and MyStack and MyQueue in StacksQueues.jl (L3b).
@@ -1697,3 +1704,240 @@ mutable struct MyMimoLegSHippoModel
     MyMimoLegSHippoModel() = new()
 end
 # -- STRUCTURED STATE SPACE MODELS ABOVE HERE ----------------------------------------------------- #
+
+# -- SOCIAL-GRAPH MARKET BELOW HERE (week 16, L16a) ----------------------------------------------- #
+"""
+    mutable struct MyTraderPolicyModel
+
+The policy of a social trader in the social-graph market (week 16, L16a). Each trader has a color from
+`-K`, the Sell end, to `K`, the Buy end, with `K = div(colors - 1, 2)`. In each step, the trader reads a bin
+from `-4` to `4` from the traders it follows, and the policy gives a signal, Buy (`1`), Hold (`0`), or Sell
+(`-1`), from its own middle color and that bin. The policy stores one three-color base rule for each middle
+color `-K + 1` to `K - 1`: the base-3 digit of the rule number at position `b + 4`, minus one, is the signal
+for bin `b`. The ladder then adds the signal to the color, and a trader at either end returns to the middle
+color `0`. Call an instance `policy` like a function, `policy(s, b)`, to get the signal for own color `s`
+and bin `b`.
+
+### Fields
+- `colors::Int64`: the number of colors, an odd number at least `3`.
+- `rules::Dict{Int64, Int64}`: middle color `s` => the rule number of the base rule that gives its signals,
+  from `0` to `3^9 - 1`.
+- `table::Matrix{Int64}`: the next color from the policy and the ladder, size `colors × 9`. Row `s + K + 1`
+  holds own color `s`, and column `b + 5` holds bin `b`. The table is filled when the policy is built, so
+  build a new policy to change a base rule.
+
+### How to create one
+Call `build(MyTraderPolicyModel, (colors = 5, rules = Dict(-1 => 6426, 0 => 6426, 1 => 6426)))`,
+defined in Factory.jl.
+"""
+mutable struct MyTraderPolicyModel
+
+    # data -
+    colors::Int64 # the number of colors
+    rules::Dict{Int64, Int64} # middle color => the rule number of its base rule
+    table::Matrix{Int64} # the next color from the policy and the ladder: own color (row) and bin (column)
+
+    # empty constructor: new() makes a policy with no fields set; build(...) in Factory.jl fills them in -
+    MyTraderPolicyModel() = new()
+end
+
+"""
+    abstract type AbstractSocialGraphKind end
+
+The family of social-graph kinds (week 16, L16a). A kind says how the traders choose whom to follow.
+The members are [`GridSocialGraph`](@ref), [`RandomSocialGraph`](@ref),
+[`PreferentialSocialGraph`](@ref), and [`SmallWorldSocialGraph`](@ref). We pass a member as the `kind`
+setting of `build(MySocialGraphModel, ...)` to choose the graph it builds.
+"""
+abstract type AbstractSocialGraphKind end
+
+# Graph-kind tag types. A tag type has no fields. We create one with empty parentheses, e.g.,
+# GridSocialGraph(), and pass it to build(...) to choose how the traders choose whom to follow -
+
+"""
+    struct GridSocialGraph <: AbstractSocialGraphKind
+
+A tag for a square grid that wraps around at its edges. Each trader follows its 4 neighbors (up, down,
+left, and right), as in the 5660 market.
+"""
+struct GridSocialGraph <: AbstractSocialGraphKind end
+
+"""
+    struct RandomSocialGraph <: AbstractSocialGraphKind
+
+A tag for a random graph. Each trader follows a random number of traders, chosen at random from all the
+others.
+"""
+struct RandomSocialGraph <: AbstractSocialGraphKind end
+
+"""
+    struct PreferentialSocialGraph <: AbstractSocialGraphKind
+
+A tag for a preferential-attachment graph. Traders join one at a time, and each new trader is more likely
+to follow a trader who already has many followers, so a few traders become hubs.
+"""
+struct PreferentialSocialGraph <: AbstractSocialGraphKind end
+
+"""
+    struct SmallWorldSocialGraph <: AbstractSocialGraphKind
+
+A tag for a small-world graph. The traders sit on a ring and follow their nearest traders; a few of those
+links are moved to random traders, which gives shortcuts across the ring.
+"""
+struct SmallWorldSocialGraph <: AbstractSocialGraphKind end
+
+"""
+    mutable struct MySocialGraphModel
+
+The social graph of the market (week 16, L16a): whom each trader follows, and how often it looks.
+
+### Fields
+- `kind::AbstractSocialGraphKind`: the kind of graph, e.g., `PreferentialSocialGraph()`.
+- `followed::Vector{Vector{Int64}}`: entry `i` lists the traders that trader `i` follows.
+- `attention::Vector{Vector{Float64}}`: entry `i` holds trader `i`'s attention weights, one per trader in
+  `followed[i]`. A weight is the chance, from `0` to `1`, that trader `i` looks at that trader in a step.
+- `pricesensitive::Vector{Int64}`: the price-sensitive traders. They read the price and follow no one,
+  but social traders can follow them.
+
+### How to create one
+Call `build(MySocialGraphModel, (kind = PreferentialSocialGraph(), number_of_traders = 220, ...))`,
+defined in Factory.jl.
+"""
+mutable struct MySocialGraphModel
+
+    # data -
+    kind::AbstractSocialGraphKind # how the traders chose whom to follow
+    followed::Vector{Vector{Int64}} # trader i => the traders it follows
+    attention::Vector{Vector{Float64}} # trader i => the chance it looks at each trader it follows
+    pricesensitive::Vector{Int64} # the traders who read the price
+
+    # empty constructor: new() makes a graph with no fields set; build(...) in Factory.jl fills them in -
+    MySocialGraphModel() = new()
+end
+
+"""
+    struct MyOrderModel
+
+One order in a queue of the social-graph market (week 16, L16a). An order asks to buy or sell one share.
+
+### Fields
+- `trader::Int64`: the trader who placed the order.
+- `side::Int64`: `1` for Buy or `-1` for Sell, the intention a trader sees.
+- `step::Int64`: the step at which the trader placed the order.
+"""
+struct MyOrderModel
+    trader::Int64 # the trader who placed the order
+    side::Int64 # 1 Buy, -1 Sell
+    step::Int64 # the step at which the order was placed
+end
+
+"""
+    mutable struct MyDealerModel
+
+The constant-product dealer of the social-graph market (week 16, L16a). The dealer holds `shares` shares
+and `cash` dollars, and keeps the product `cash ⋅ shares` fixed. Its price is `cash / shares`.
+
+### Fields
+- `cash::Float64`: the dealer's cash, `W`.
+- `shares::Float64`: the dealer's shares, `Q`.
+- `limit::Int64`: the most orders the dealer fills in one step.
+
+### How to create one
+Call `build(MyDealerModel, (price = 100.0, depth = 5.0, number_of_traders = 220, limit = 10))`, defined
+in Factory.jl.
+"""
+mutable struct MyDealerModel
+
+    # data -
+    cash::Float64 # the dealer's cash W
+    shares::Float64 # the dealer's shares Q
+    limit::Int64 # the most orders filled in one step
+
+    # empty constructor: new() makes a dealer with no fields set; build(...) in Factory.jl fills them in -
+    MyDealerModel() = new()
+end
+
+"""
+    mutable struct MySocialMarketModel
+
+The market of traders on a social graph (week 16, L16a). Social traders move between colors by their
+policies and the ladder, and intend to buy at the Buy end `K` and to sell at the Sell end `-K`, with
+`K = div(colors - 1, 2)`. Price-sensitive traders intend to trade when the price moves far from its average.
+Each trader holds cash and shares, and an intention becomes an order only when the trader can back it. Orders wait in two queues, first in, first
+out, and the dealer fills them and sets the price.
+
+### Fields
+- `graph::MySocialGraphModel`: whom each trader follows, and the chance it looks.
+- `policies::Vector{MyTraderPolicyModel}`: the policy of each trader, which moves its color. Every policy has
+  the same number of colors; [`assignpolicy!`](@ref) gives a group of traders another policy.
+- `dealer::MyDealerModel`: the dealer.
+- `colors::Vector{Int64}`: the hidden color of each trader, from `-K` to `K`.
+- `lastorders::Vector{Int64}`: each trader's intention last step: `1` Buy, `0` Hold, `-1` Sell. Neighbors
+  read the intention, whether or not the trader could back it with cash or a share.
+- `cash::Vector{Float64}`: each trader's cash.
+- `holdings::Vector{Int64}`: the shares each trader owns.
+- `buyqueue::MyQueue{MyOrderModel}`: the Buy orders that wait to fill.
+- `sellqueue::MyQueue{MyOrderModel}`: the Sell orders that wait to fill.
+- `news::Float64`: the chance that a social trader moves one color up or down at random in a step.
+- `patience::Int64`: the number of steps an order waits before it is canceled.
+- `activity::Float64`: the chance that a price-sensitive trader acts in a step.
+- `window::Vector{Float64}`: each price-sensitive trader's averaging window, in steps.
+- `band::Vector{Float64}`: each price-sensitive trader's band width β.
+- `average::Vector{Float64}`: each price-sensitive trader's average price μ.
+- `spread::Vector{Float64}`: each price-sensitive trader's average distance σ of the price from μ.
+- `attentiontotal::Vector{Float64}`: each trader's total attention, the sum of its weights at the start.
+- `refresh::Float64`: the chance that a new player takes a social trader's seat in a step. A new player
+  starts with `startcash` and `startholdings`, and keeps the seat's color, intention, and policy. A market with
+  `refresh = 0` is closed: the same traders stay, and cash and shares are conserved. A market with
+  `refresh > 0` is open: new players bring cash and shares.
+- `startcash::Float64`: each trader's starting cash, and a new player's cash.
+- `startholdings::Int64`: each trader's starting shares, and a new player's shares.
+- `steps::Int64`: the number of steps the market has run.
+- `rng::Xoshiro`: the seeded random number generator of the market.
+
+The fields `window`, `band`, `average`, and `spread` have one entry per price-sensitive trader, in the
+order of `graph.pricesensitive`.
+
+### How to create one
+Call `build(MySocialMarketModel, (graph = graph, policy = policy, dealer = dealer, ...))`, defined in
+Factory.jl.
+"""
+mutable struct MySocialMarketModel
+
+    # the parts of the market -
+    graph::MySocialGraphModel # whom each trader follows
+    policies::Vector{MyTraderPolicyModel} # the policy of each trader
+    dealer::MyDealerModel # the dealer that sets the price
+
+    # the traders and the queues -
+    colors::Vector{Int64} # the hidden color of each trader
+    lastorders::Vector{Int64} # last step's intention of each trader: 1 Buy, 0 Hold, -1 Sell
+    cash::Vector{Float64} # each trader's cash
+    holdings::Vector{Int64} # the shares each trader owns
+    buyqueue::MyQueue{MyOrderModel} # Buy orders waiting to fill
+    sellqueue::MyQueue{MyOrderModel} # Sell orders waiting to fill
+
+    # settings -
+    news::Float64 # the chance of a random move of one color
+    patience::Int64 # steps an order waits before it is canceled
+    activity::Float64 # the chance a price-sensitive trader acts in a step
+
+    # the price-sensitive traders -
+    window::Vector{Float64} # averaging window of each price-sensitive trader
+    band::Vector{Float64} # band width β of each price-sensitive trader
+    average::Vector{Float64} # average price μ of each price-sensitive trader
+    spread::Vector{Float64} # average distance σ of the price from μ
+
+    # open or closed: new players, and their cash and shares -
+    refresh::Float64 # the chance a new player takes a social trader's seat in a step; 0 is a closed market
+    startcash::Float64 # each trader's starting cash, and a new player's cash
+    startholdings::Int64 # each trader's starting shares, and a new player's shares
+
+    # learning whom to follow, the step count, and the random numbers -
+    attentiontotal::Vector{Float64} # each trader's total attention at the start
+    steps::Int64 # the number of steps the market has run
+    rng::Xoshiro # the seeded random number generator
+
+    # empty constructor: new() makes a market with no fields set; build(...) in Factory.jl fills them in -
+    MySocialMarketModel() = new()
+end

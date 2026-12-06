@@ -1,0 +1,113 @@
+% L16a rule-number schematic: the 3-color base rule 6426 that every middle color of the L16a market starts from.
+% Each column is one bin b, from 4 on the left to -4 on the right. A column shows one example of four followed
+% traders whose intentions (Buy 1, Hold 0, Sell -1) give that bin (with four followed traders, the bin is the
+% sum), the signal a_b the rule gives, the base-3 digit a_b + 1, and the place value 3^(b+4). Read from left to
+% right, the digits are the digits of the rule number. Relabeled on December 6, 2026 from Buy 0, Hold 1, Sell 2
+% and bins 0 to 8 (Rule 19280 is the same rule in the old labels).
+%
+% Copied on December 5, 2026 from CHEME 5660 week-12/L12b/figs/Fig-L12b-RuleNumber.tex. Changed: the row labels
+% (bin b and signal a_b in place of neighbor sum c and next intention a_c). The digits are still decoded from the
+% rule number, floor(R/3^(b+4)) mod 3, so the drawing cannot drift from the rule. The notebook SVG gets a dark palette
+% from theme_svg.py; add any new color to its mapping.
+\documentclass[border=4pt]{standalone}
+\usepackage{tikz}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,calc,decorations.pathreplacing}
+\definecolor{buyblue}{HTML}{0072B2}
+\definecolor{holdgray}{HTML}{AAAAAA}
+\definecolor{sellorange}{HTML}{D55E00}
+\definecolor{ink}{HTML}{252525}
+\newcount\ruledigit
+\newcount\rulequotient
+\newcount\ruledivisor
+
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm,y=1cm,
+  every node/.style={font=\small,text=ink},
+  note/.style={font=\scriptsize,text=ink!60},
+  box/.style={rectangle,rounded corners=2pt,thick,inner sep=0pt,align=center},
+  buy/.style={box,draw=buyblue,fill=buyblue!12},
+  hold/.style={box,draw=holdgray,fill=holdgray!12,text=ink!70},
+  sell/.style={box,draw=sellorange,fill=sellorange!15},
+  me/.style={box,draw=ink!75,fill=white,line width=.9pt},
+  nb/.style={minimum width=.44cm,minimum height=.4cm,font=\scriptsize},
+  cell/.style={minimum width=.62cm,minimum height=.62cm},
+  arr/.style={-{Stealth[length=1.8mm]},thick,ink!60},
+]
+\def\rulenumber{6426}
+\def\px{1.6}       % column spacing
+\def\ns{.5}        % spacing of the tiles in a neighbor cross
+\def\ysum{5.45}    % bin row
+\def\ynb{4.15}     % center of the neighbor crosses
+\def\ynext{2.2}    % signal row
+\def\ydigit{1.45}  % digit row
+\def\yplace{.8}    % place value row
+
+% ---- band on the column b = 3, the lookup worked in the text ----
+\pgfmathsetmacro{\hx}{1*\px}
+\fill[yellow!16,rounded corners=4pt] (\hx-.7,\yplace-.3) rectangle (\hx+.7,\ysum+.34);
+
+% ---- row labels ----
+\node[note,anchor=east] at (-.75,\ysum) {bin $b$};
+\node[note,anchor=east,align=right] at (-.75,\ynb) {four followed traders\\(one example per bin)};
+\node[note,anchor=east] at (-.75,\ynext) {signal $a_{b}$};
+\node[note,anchor=east] at (-.75,\ydigit) {digit $a_{b}+1$};
+\node[note,anchor=east] at (-.75,\yplace) {place value $3^{b+4}$};
+
+% ---- one column for each bin: column / b / position b + 4 / north / west / east / south ----
+\foreach \col/\b/\c/\north/\west/\east/\south in {
+  0/4/8/buy/buy/buy/buy,
+  1/3/7/hold/buy/buy/buy,
+  2/2/6/hold/hold/buy/buy,
+  3/1/5/hold/hold/hold/buy,
+  4/0/4/hold/hold/hold/hold,
+  5/-1/3/sell/hold/hold/hold,
+  6/-2/2/sell/sell/hold/hold,
+  7/-3/1/sell/sell/sell/hold,
+  8/-4/0/sell/sell/sell/sell} {
+  \pgfmathsetmacro{\xc}{\col*\px}
+  \node at (\xc,\ysum) {$\b$};
+  % the neighbors, each tile labeled with its intention
+  \foreach \st/\dx/\dy in {\north/0/1,\west/-1/0,\east/1/0,\south/0/-1} {
+    \ifnum\pdfstrcmp{\st}{buy}=0 \def\dg{$1$}\else
+      \ifnum\pdfstrcmp{\st}{hold}=0 \def\dg{$0$}\else \def\dg{$-1$}\fi
+    \fi
+    \node[\st,nb] at (\xc+\dx*\ns,\ynb+\dy*\ns) {\dg};
+  }
+  \node[me,nb] at (\xc,\ynb) {$i$};
+  \draw[arr] (\xc,\ynb-.78) -- (\xc,\ynext+.38);
+  % the digit of this rule at position c = b + 4: floor(R/3^c) mod 3
+  % TeX integer division avoids PGF's dimension limit for rule IDs >16383.
+  \pgfmathtruncatemacro{\power}{pow(3,\c)}
+  \ruledivisor=\power\relax
+  \ruledigit=\rulenumber\relax
+  \divide\ruledigit by \ruledivisor
+  \rulequotient=\ruledigit
+  \divide\rulequotient by 3
+  \multiply\rulequotient by 3
+  \advance\ruledigit by -\rulequotient
+  \edef\state{\the\ruledigit}
+  % the signal is the digit minus one: digit 0 gives Sell (-1), 1 Hold (0), and 2 Buy (1)
+  \ifcase\state
+    \node[sell,cell] at (\xc,\ynext) {$-1$};
+  \or
+    \node[hold,cell] at (\xc,\ynext) {$0$};
+  \or
+    \node[buy,cell] at (\xc,\ynext) {$1$};
+  \fi
+  \node at (\xc,\ydigit) {\state};
+  \node at (\xc,\yplace) {$3^{\c}$};
+}
+
+% ---- the nine digits read as one number ----
+\draw[decorate,decoration={brace,mirror,amplitude=5pt},thick,ink!60] (-.4,\yplace-.36) -- (8*\px+.4,\yplace-.36);
+\node at (4*\px,\yplace-.9) {$(022211000)_{3}=6426$};
+
+% ---- legend ----
+\foreach \xx/\st/\label in {2.05/buy/Buy ($z=1$),5.2/hold/Hold ($z=0$),8.35/sell/Sell ($z=-1$)} {
+  \node[\st,minimum width=.42cm,minimum height=.3cm] at (\xx+.21,-.85) {};
+  \node[note,text=ink,anchor=west] at (\xx+.52,-.85) {\label};
+}
+\end{tikzpicture}
+\end{document}

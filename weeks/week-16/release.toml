@@ -1,17 +1,25 @@
 schema_version = 2
 week = 16
-version = "1.0-prototype"
-status = "prototype"
+version = "1.0"
+status = "draft"
 cadence = "meeting"
-title = "Course synthesis and transition to CHEME 5820"
+title = "The end of the beginning: the course in three parts, and a market on a social graph"
 languages = ["Julia"]
 entry_notebooks = [
-  "L16a/CHEME-5800-L16a-Lecture-CourseSynthesis-Fall-2026.ipynb",
+  "L16a/CHEME-5800-L16a-Lecture-TheEndOfTheBeginning-Fall-2026.ipynb",
 ]
-supporting_notebooks = []
-datasets = []
-student_paths = ["README.md", "L16a", "src"]
+supporting_notebooks = [
+  "L16a/CHEME-5800-L16a-Example-SocialGraphMarket-Fall-2026.ipynb",
+]
+datasets = [
+  "L16a/figs/Fig-Hidden-Attention/Fig-Hidden-Attention.svg",
+  "L16a/figs/Fig-RuleNumber/Fig-RuleNumber.svg",
+  "L16a/figs/Fig-Queues-Dealer/Fig-Queues-Dealer.svg",
+  "L16a/slides/CHEME-5800-L16a-Slides-Fall-2026.pdf",
+]
+student_paths = ["README.md", "L16a"]
 instructor_only_paths = ["../../instructor/validation/week-16"]
 [validation]
 julia = "julia --startup-file=no --project=. instructor/validation/week-16/runtests.jl"
+external_packages_required = true
 network_required = false

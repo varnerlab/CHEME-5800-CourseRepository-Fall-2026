@@ -43,11 +43,14 @@ using NNlib # the softmax function (the modern Hopfield network in Hopfield.jl)
 using Distances # distance functions between vectors: hamming(...), which counts the entries that differ, in Hopfield.jl
 using Optim # NelderMead, Fminbox, and optimize, for the minimization in indifference(...) (Indifference.jl)
 using TOML # reads TOML config files: TOML.parsefile(...) in the gene network build(...) (Factory.jl)
+using Random # seeded random numbers (Xoshiro), rand, and shuffle for the social-graph market (SocialMarket.jl)
 
 # load my codes - order matters: types before factories before compute/solve routines -
-# Types.jl must come first: the other files use its type names in their function signatures,
-# and Julia must know a type before a signature can name it. Each file below then adds the
-# functions of one course topic -
+# Types.jl comes first, after StacksQueues.jl: the other files use its type names in their function
+# signatures, and Julia must know a type before a signature can name it. StacksQueues.jl uses no other
+# file, and it comes before Types.jl because the market of week 16 keeps its orders in a MyQueue.
+# Each file below then adds the functions of one course topic -
+include("StacksQueues.jl"); # MyStack, MyQueue, and isbalanced (week 3, L3b)
 include("Types.jl"); # all abstract types (families) and data types of the package
 include("Factory.jl"); # the build(...) methods that create and fill those types
 include("Files.jl"); # dataset loaders (My...Dataset) and the edge-file readers MyGraphEdgeModels and MyConstrainedGraphEdgeModels
@@ -58,11 +61,11 @@ include("ShortestPathAlgorithms.jl"); # WeightedEdge, dijkstra, and bellman_ford
 include("FlowValidation.jl"); # build a flow network from an edge file and check a flow (week 5, L5a)
 include("LinearPrograms.jl"); # the fruit-allocation linear program (week 5, L5c)
 include("FluxBalance.jl"); # flux balance analysis (week 6, L6b)
-include("StacksQueues.jl"); # MyStack, MyQueue, and isbalanced (week 3, L3b)
 include("Recursion.jl"); # iterative and recursive Fibonacci functions (weeks 2 and 3)
 include("Graphs.jl"); # children, weight, walk, findshortestpath, and maximumflow (weeks 4 and 5)
 include("Solvers.jl"); # solve(...) for iterative linear solvers (week 6) and for linear programs (week 5)
 include("Eigen.jl"); # qriteration and poweriteration: eigenvalues and eigenvectors
+include("SocialMarket.jl"); # Wolfram rules, social graphs, queues, and a dealer: the market of week 16, L16a
 include("GeneNetworks.jl"); # gene network models built from TOML config files (week 14, L14a)
 include("FixedStepMethods.jl"); # advance and integrate: explicit Euler and RK4 for ODEs (week 15, L15a)
 include("StructuredStateSpace.jl"); # legs, rollout, and fit_readout!: HiPPO-LegS state space models (week 15, L15c)
@@ -251,5 +254,21 @@ export play; # play the weighted majority algorithm (L10b) or a zero-sum game
 # Utility functions (Indifference.jl) -
 export evaluate; # the utility of a basket of goods
 export indifference; # points of equal utility (an indifference curve)
+
+# social-graph market methods -
+# A market of traders on a social graph (week 16, L16a, SocialMarket.jl) -
+export MyTraderPolicyModel; # a trader's policy: a base rule for each middle color, and the ladder table
+export neighborhoodbin; # the bin (-4 to 4) of a trader
+export AbstractSocialGraphKind, GridSocialGraph, RandomSocialGraph, PreferentialSocialGraph, SmallWorldSocialGraph; # the kinds of social graph
+export MySocialGraphModel; # whom each trader follows, and the chance it looks
+export searchgraph; # the social graph as a course directed graph, for findshortestpath(...)
+export followercounts; # the number of followers of each trader
+export MyOrderModel; # one order in a queue: the trader, the side (1 Buy, -1 Sell), and the step it was placed
+export MyDealerModel, dealerprice; # the constant-product dealer and its price
+export MySocialMarketModel; # the market: graph, policies, dealer, trader colors, and the two queues
+export step!; # one step of the market
+export simulate; # a run of the market, with a record of each step
+export assignpolicy!; # give a group of traders another policy (policy mixtures)
+export learnattention!; # learn whom to follow with the weighted majority algorithm
 
 end # module VLDataScienceMachineLearningPackage

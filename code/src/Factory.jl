@@ -1895,3 +1895,307 @@ function build(modeltype::Type{MyMimoLegSHippoModel}, data::NamedTuple)::MyMimoL
     return model
 end
 # -- STRUCTURED STATE SPACE MODEL METHODS ABOVE HERE ---------------------------------------------- #
+
+# -- SOCIAL-GRAPH MARKET METHODS BELOW HERE (week 16, L16a) --------------------------------------- #
+"""
+    build(modeltype::Type{MyTraderPolicyModel}, data::NamedTuple) -> MyTraderPolicyModel
+
+Build the policy of a social trader from a three-color base rule for each middle color, and fill the table
+of next colors with the ladder. The colors run from `-K` to `K`, with `K = div(colors - 1, 2)`. A trader with
+a middle color `s` moves one color up on a Buy signal (`1`), stays on a Hold signal (`0`), and moves one
+color down on a Sell signal (`-1`): its next color is `s` plus the signal. The signal for bin `b` is the
+base-3 digit of the rule number `rules[s]` at position `b + 4`, minus one. A trader at the Buy end `K` or the
+Sell end `-K` returns to color `0`.
+
+### Arguments
+- `modeltype::Type{MyTraderPolicyModel}`: the type of model to build.
+- `data::NamedTuple`: the settings, with the fields
+    - `colors::Int64`: the number of colors, an odd number at least `3`.
+    - `rules::Dict{Int64, Int64}`: middle color `s` => the rule number of its base rule, from `0` to
+      `3^9 - 1`, for every middle color `-K + 1` to `K - 1` and no other color.
+
+### Returns
+A `MyTraderPolicyModel` with its `colors`, `rules`, and `table` set.
+
+### Example
+```julia
+policy = build(MyTraderPolicyModel, (colors = 5, rules = Dict(-1 => 6426, 0 => 6426, 1 => 6426)));
+```
+"""
+function build(modeltype::Type{MyTraderPolicyModel}, data::NamedTuple)::MyTraderPolicyModel
+
+    # initialize -
+    colors = data.colors; # the number of colors
+    rules = Dict{Int64, Int64}(data.rules); # middle color => the rule number of its base rule
+
+    # check the settings -
+    if (colors < 3) || iseven(colors) # a Buy color, a Sell color, and a color 0 halfway between them
+        throw(ArgumentError("colors must be an odd number, at least 3"));
+    end
+    K = div(colors - 1, 2); # the colors run from -K, the Sell end, to K, the Buy end
+    if sort(collect(keys(rules))) != collect((-K + 1):(K - 1)) # one base rule for each middle color, none for the ends
+        throw(ArgumentError("rules needs one base rule for each middle color $(-K + 1) to $(K - 1), and no other color"));
+    end
+    for s ∈ (-K + 1):(K - 1)
+        if (rules[s] < 0) || (rules[s] >= 3^9) # a base rule has 9 base-3 digits
+            throw(ArgumentError("the base rule of color $(s) must be between 0 and 3^9 - 1"));
+        end
+    end
+
+    # fill the table of next colors, one own color and one bin at a time. Row s + K + 1 holds own color s,
+    # and column b + 5 holds bin b, because Julia counts rows and columns from 1 -
+    table = zeros(Int64, colors, 9); # one row per own color, one column per bin
+    for s ∈ (-K):K
+        digit = fill(1, 9); # the two ends use no base rule
+        if (s > -K) && (s < K) # a middle color
+            digit = digits(rules[s], base = 3, pad = 9); # digit[b + 5] - 1 is the signal for bin b
+        end
+        for b ∈ -4:4
+            if (s == -K) || (s == K) # an end of the ladder: the trader just intended to buy or sell
+                table[s + K + 1, b + 5] = 0; # return to color 0
+            else
+                table[s + K + 1, b + 5] = s + digit[b + 5] - 1; # Buy (1) gives s + 1, Hold (0) gives s, Sell (-1) gives s - 1
+            end
+        end
+    end
+
+    # build and fill the model -
+    model = MyTraderPolicyModel(); # an empty policy
+    model.colors = colors; # the number of colors
+    model.rules = rules; # the base rule of each middle color
+    model.table = table; # the next color from the policy and the ladder
+
+    # return the populated model -
+    return model
+end
+
+"""
+    build(modeltype::Type{MySocialGraphModel}, data::NamedTuple) -> MySocialGraphModel
+
+Build the social graph of the market. Traders `1` to `number_of_price_sensitive` are price-sensitive:
+they follow no one. Every other trader is a social trader, and the `kind` setting chooses whom it follows:
+- `GridSocialGraph()`: a square grid that wraps around; each trader follows its 4 neighbors.
+- `RandomSocialGraph()`: each trader follows a Poisson number of traders (at least one), with mean
+  `mean_followed`, chosen at random.
+- `PreferentialSocialGraph()`: traders join in a random order, and each follows a Poisson number of the
+  traders who joined before it (at least one). It picks a trader with a chance proportional to
+  `1 +` that trader's followers so far.
+- `SmallWorldSocialGraph()`: the traders sit on a ring, and each follows its `mean_followed` nearest
+  traders. Each link then moves to a random trader with the chance `rewire`.
+
+After the links, each attention weight is drawn at random between the two ends of the `attention` range.
+The graph comes from the seeded generator `Xoshiro(seed)`, so the same settings give the same graph.
+
+### Arguments
+- `modeltype::Type{MySocialGraphModel}`: the type of model to build.
+- `data::NamedTuple`: the settings, with the fields
+    - `kind::AbstractSocialGraphKind`: the kind of graph.
+    - `number_of_traders::Int64`: the number of traders, price-sensitive and social. A grid needs a
+      square number, at least `9`.
+    - `mean_followed::Int64`: the average number of traders a social trader follows (not used by the grid).
+    - `attention::Tuple{Float64, Float64}`: the lowest and highest attention weight, between `0` and `1`.
+    - `number_of_price_sensitive::Int64`: the number of price-sensitive traders.
+    - `rewire::Float64`: the chance that a small-world link moves (used only by the small-world graph).
+    - `seed::Int64`: the seed of the random number generator.
+
+### Returns
+A `MySocialGraphModel` with its `kind`, `followed`, `attention`, and `pricesensitive` fields set.
+
+### Example
+```julia
+graph = build(MySocialGraphModel, (kind = PreferentialSocialGraph(), number_of_traders = 220,
+    mean_followed = 4, attention = (0.5, 1.0), number_of_price_sensitive = 20, rewire = 0.0, seed = 5800));
+```
+"""
+function build(modeltype::Type{MySocialGraphModel}, data::NamedTuple)::MySocialGraphModel
+
+    # initialize -
+    kind = data.kind; # the kind of graph
+    N = data.number_of_traders; # the number of traders
+    P = data.number_of_price_sensitive; # the number of price-sensitive traders
+    (lowest, highest) = data.attention; # the range of the attention weights
+    rng = Xoshiro(data.seed); # a seeded random number generator, so the same seed gives the same graph
+
+    # check the settings -
+    if (P < 0) || (P >= N) # there must be at least one social trader
+        throw(ArgumentError("number_of_price_sensitive must be between 0 and number_of_traders - 1"));
+    end
+    if (lowest < 0.0) || (highest > 1.0) || (lowest > highest) # a weight is a chance
+        throw(ArgumentError("the attention range must satisfy 0 ≤ lowest ≤ highest ≤ 1"));
+    end
+
+    # whom each trader follows; Julia picks the _followlists method from the type of kind (SocialMarket.jl) -
+    pricesensitive = collect(1:P); # traders 1 to P read the price
+    followed = _followlists(kind, data, pricesensitive, rng);
+
+    # one attention weight per link, drawn at random between lowest and highest -
+    attention = Vector{Vector{Float64}}(undef, N); # trader i => its attention weights
+    for i ∈ 1:N
+        weights = zeros(length(followed[i])); # one weight per trader that i follows
+        for k ∈ eachindex(weights)
+            weights[k] = lowest + (highest - lowest) * rand(rng); # rand(rng) is uniform between 0 and 1
+        end
+        attention[i] = weights;
+    end
+
+    # build and fill the model -
+    model = MySocialGraphModel(); # an empty graph
+    model.kind = kind; # the kind of graph
+    model.followed = followed; # whom each trader follows
+    model.attention = attention; # the chance of looking at each followed trader
+    model.pricesensitive = pricesensitive; # the price-sensitive traders
+
+    # return the populated model -
+    return model
+end
+
+"""
+    build(modeltype::Type{MyDealerModel}, data::NamedTuple) -> MyDealerModel
+
+Build the constant-product dealer of the market. The dealer starts with `depth` shares per trader, and
+with the cash that makes its price equal to `price`.
+
+### Arguments
+- `modeltype::Type{MyDealerModel}`: the type of model to build.
+- `data::NamedTuple`: the settings, with the fields
+    - `price::Float64`: the starting price `P₀`.
+    - `depth::Float64`: the shares per trader `h`, so the dealer starts with `Q₀ = h ⋅ number_of_traders`.
+    - `number_of_traders::Int64`: the number of traders in the market.
+    - `limit::Int64`: the most orders the dealer fills in one step.
+
+### Returns
+A `MyDealerModel` with `shares = depth ⋅ number_of_traders` and `cash = price ⋅ shares`.
+
+### Example
+```julia
+dealer = build(MyDealerModel, (price = 100.0, depth = 5.0, number_of_traders = 220, limit = 10));
+```
+"""
+function build(modeltype::Type{MyDealerModel}, data::NamedTuple)::MyDealerModel
+
+    # initialize -
+    shares = data.depth * data.number_of_traders; # the starting shares Q₀
+    cash = data.price * shares; # the starting cash W₀ = P₀ ⋅ Q₀
+
+    # check the settings -
+    if (data.price <= 0.0) || (shares < 1.0) # a positive price, and at least one share
+        throw(ArgumentError("price must be positive, and depth ⋅ number_of_traders must be at least 1"));
+    end
+    if data.limit < 1 # the dealer must fill at least one order per step
+        throw(ArgumentError("limit must be at least 1"));
+    end
+
+    # build and fill the model -
+    model = MyDealerModel(); # an empty dealer
+    model.cash = cash; # the cash W
+    model.shares = shares; # the shares Q
+    model.limit = data.limit; # the most orders filled in one step
+
+    # return the populated model -
+    return model
+end
+
+"""
+    build(modeltype::Type{MySocialMarketModel}, data::NamedTuple) -> MySocialMarketModel
+
+Build the market from its graph, its policy, and its dealer. Every trader starts at color
+`0` with no intention last step (Hold, `0`), and with the same cash and shares. Both queues
+start empty. Each price-sensitive
+trader draws its averaging window and its band width at random from the two ranges, and starts with the
+dealer's price as its average and 1% of that price as its spread.
+
+### Arguments
+- `modeltype::Type{MySocialMarketModel}`: the type of model to build.
+- `data::NamedTuple`: the settings, with the fields
+    - `graph::MySocialGraphModel`: the social graph.
+    - `policy::MyTraderPolicyModel`: the policy every trader starts with; [`assignpolicy!`](@ref) changes it for a group.
+    - `dealer::MyDealerModel`: the dealer. The market changes it, so build a new dealer for each market.
+    - `news::Float64`: the chance of a random move of one color, from `0` to `1`.
+    - `patience::Int64`: the steps an order waits before it is canceled, at least `1`.
+    - `activity::Float64`: the chance a price-sensitive trader acts in a step, from `0` to `1`.
+    - `windows::Tuple{Float64, Float64}`: the shortest and longest averaging window, in steps (at least `1`).
+    - `bands::Tuple{Float64, Float64}`: the narrowest and widest band width β.
+    - `cash::Float64`: each trader's starting cash.
+    - `holdings::Int64`: each trader's starting shares.
+    - `refresh::Float64`: the chance, from `0` to `1`, that a new player takes a social trader's seat in a
+      step. Use `0.0` for a closed market and a small positive value, such as `0.001`, for an open market.
+    - `seed::Int64`: the seed of the market's random number generator.
+
+### Returns
+A `MySocialMarketModel`, ready for [`step!`](@ref) or [`simulate`](@ref).
+
+### Example
+```julia
+market = build(MySocialMarketModel, (graph = graph, policy = policy, dealer = dealer, news = 0.01,
+    patience = 5, activity = 0.1, windows = (10.0, 40.0), bands = (1.0, 2.0), cash = 1000.0, holdings = 10,
+    refresh = 0.0, seed = 5800)); # a closed market
+```
+"""
+function build(modeltype::Type{MySocialMarketModel}, data::NamedTuple)::MySocialMarketModel
+
+    # initialize -
+    graph = data.graph; # the social graph
+    N = length(graph.followed); # the number of traders
+    P = length(graph.pricesensitive); # the number of price-sensitive traders
+    price = data.dealer.cash / data.dealer.shares; # the dealer's starting price
+    rng = Xoshiro(data.seed); # a seeded random number generator, so the same seed gives the same run
+
+    # check the settings -
+    if (data.news < 0.0) || (data.news > 1.0) || (data.activity < 0.0) || (data.activity > 1.0) # chances
+        throw(ArgumentError("news and activity must be between 0 and 1"));
+    end
+    if data.patience < 1 # an order waits at least one step
+        throw(ArgumentError("patience must be at least 1"));
+    end
+    if (data.windows[1] < 1.0) || (data.windows[1] > data.windows[2]) # a window is at least one step
+        throw(ArgumentError("windows must satisfy 1 ≤ shortest ≤ longest"));
+    end
+    if (data.cash < 0.0) || (data.holdings < 0) # a trader cannot start in debt
+        throw(ArgumentError("cash and holdings must be zero or positive"));
+    end
+    if (data.refresh < 0.0) || (data.refresh > 1.0) # a chance
+        throw(ArgumentError("refresh must be between 0 and 1"));
+    end
+
+    # each price-sensitive trader's window and band, drawn at random from the two ranges -
+    window = zeros(P); # averaging window of each price-sensitive trader
+    band = zeros(P); # band width of each price-sensitive trader
+    for k ∈ 1:P
+        window[k] = data.windows[1] + (data.windows[2] - data.windows[1]) * rand(rng);
+        band[k] = data.bands[1] + (data.bands[2] - data.bands[1]) * rand(rng);
+    end
+
+    # each trader's total attention, which learning keeps fixed -
+    attentiontotal = zeros(N);
+    for i ∈ 1:N
+        attentiontotal[i] = sum(graph.attention[i]); # zero for a trader who follows no one
+    end
+
+    # build and fill the model -
+    model = MySocialMarketModel(); # an empty market
+    model.graph = graph; # the social graph
+    model.policies = fill(data.policy, N); # every trader starts with the same policy
+    model.dealer = data.dealer; # the dealer
+    model.colors = fill(0, N); # every trader starts at color 0
+    model.lastorders = fill(0, N); # no intentions yet: every trader reads as Hold (0)
+    model.cash = fill(float(data.cash), N); # every trader starts with the same cash
+    model.holdings = fill(data.holdings, N); # and the same number of shares
+    model.buyqueue = MyQueue{MyOrderModel}(); # an empty buy queue
+    model.sellqueue = MyQueue{MyOrderModel}(); # an empty sell queue
+    model.news = data.news; # the chance of a random move
+    model.patience = data.patience; # steps before an order is canceled
+    model.activity = data.activity; # the chance a price-sensitive trader acts
+    model.window = window; # averaging windows
+    model.band = band; # band widths
+    model.average = fill(price, P); # every average starts at the starting price
+    model.spread = fill(0.01 * price, P); # every spread starts at 1% of the starting price
+    model.refresh = data.refresh; # 0 for a closed market, positive for an open market
+    model.startcash = float(data.cash); # a new player's cash
+    model.startholdings = data.holdings; # a new player's shares
+    model.attentiontotal = attentiontotal; # total attention of each trader
+    model.steps = 0; # no steps yet
+    model.rng = rng; # the random number generator
+
+    # return the populated model -
+    return model
+end
