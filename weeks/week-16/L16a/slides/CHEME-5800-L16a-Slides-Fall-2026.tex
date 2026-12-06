@@ -609,7 +609,7 @@
   \begin{itemize}\setlength{\itemsep}{0.45em}
     \item \hilite{Regret}: the regret $R(T)$ is our total loss minus that of the best expert in hindsight.
     \item \hilite{Multiplicative weights}: following one expert drawn in proportion to its weight keeps the
-      regret over $T$ rounds at most $2\sqrt{T\ln n}$, with the learning rate $\eta=\sqrt{\ln n/T}$ and $T\ge4\ln n$.
+      expected regret over $T$ rounds at most $2\sqrt{T\ln n}$, with the learning rate $\eta=\sqrt{\ln n/T}$ and $T\ge4\ln n$.
   \end{itemize}
   \slidenote{Builds on:}{the labels $-1$ and $1$ of the Perceptron. Like the Perceptron convergence theorem,
     the weighted majority bound limits a number of mistakes.}
@@ -958,8 +958,8 @@
     \item \hilite{Forecast}: for each test row $k=n+1,\dots,T-1$ \textbf{do}: compute
       $\hat{\mathbf{u}}_{k+1}\gets\mathbf{C}\mathbf{x}_{k}$.
   \end{enumerate}
-  \textbf{\ink{Fed-back forecast:}} after the last measured sample $\mathbf{u}_{m}$ of the training part, for
-  $k=m,\dots,T-1$ \textbf{do}:
+  \textbf{\ink{Fed-back forecast:}} after the last measured sample $\mathbf{u}_{m}$ of the training part, with
+  $m=n+1$, for $k=m,\dots,T-1$ \textbf{do}:
   \begin{enumerate}\setlength{\itemsep}{0.1em}
     \item \hilite{Forecast}: compute $\hat{\mathbf{u}}_{k+1}\gets\mathbf{C}\mathbf{x}_{k}$.
     \item \hilite{Feed back}: step with the forecast as the input,
