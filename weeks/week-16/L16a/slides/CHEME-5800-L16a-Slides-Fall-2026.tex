@@ -5,7 +5,7 @@
 % weeks without a deck (types, floating point, functions, text, stacks and queues, recursion, and
 % regularization) are written from their lecture notebooks. A "Used later" note names where the course used
 % a result again; on the slides of the end, a "Builds on" note names the earlier results. Notes name
-% topics, never lecture numbers. The example slides use the two TikZ figures of the lecture and the panic
+% topics, never lecture numbers. The example slides use the four TikZ figures of the lecture and the panic
 % figure of the first example, which ../figs/Fig-Panic-Run/Fig-Panic-Run.jl saves from a run of the notebook.
 \documentclass[aspectratio=169,11pt]{beamer}
 \usepackage{vnslides}
@@ -987,8 +987,8 @@
   \begin{itemize}\setlength{\itemsep}{0.35em}
     \item \hilite{Social graphs} decide whose Buy, Hold, or Sell intentions each trader can see:
       \begin{itemize}\setlength{\itemsep}{0.15em}
-        \item On a grid, each trader follows its four nearest neighbors.
-        \item On a random graph, each trader follows traders chosen at random.
+        \item On a grid, each social trader follows its four nearest neighbors.
+        \item On a random graph, each social trader follows traders chosen at random.
         \item On a preferential-attachment graph, new traders prefer to follow traders with many followers,
           and a few early traders become hubs.
         \item A small-world graph is a ring of nearest neighbors with a few random shortcuts.
@@ -1000,12 +1000,63 @@
   \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
 \end{frame}
 
+\begin{frame}{Example: Hidden Colors and Bins}
+  Each social trader $i$ keeps a hidden color $s_{i}(t)\in\{-K,\dots,K\}$ and shows its followers Buy ($1$) at
+  color $K$, Sell ($-1$) at color $-K$, and Hold ($0$) otherwise. The intention sum $c_{i}(t)$ adds the
+  intentions that trader $i$ reads from the $m_{i}$ traders it follows, and the bin rescales and rounds it:
+  \[
+    \boxed{\hat{c}_{i}(t)=\frac{4}{m_{i}}\,c_{i}(t),\qquad
+      b_{i}(t)=\Bigl\lceil\hat{c}_{i}(t)-\tfrac{1}{2}\Bigr\rceil\in\{-4,\dots,4\}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Rescale}: four times the average intention runs from $-4$ to $4$ on every graph, as the
+      intention sum does on the grid, where each social trader follows four traders.
+    \item \hilite{Round}: subtracting $\tfrac{1}{2}$ before the ceiling rounds $\hat{c}_{i}(t)$ to the nearest
+      integer, with halves rounded down.
+  \end{itemize}
+  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
+\end{frame}
+
+\begin{frame}{Example: Base Rules and the Rule Number}
+  A base rule has one signal $a_{b}$ for each bin $b$, and its rule number reads the digits $a_{b}+1$ in base 3:
+  \[
+    \boxed{\textstyle R=\sum_{b=-4}^{4}\left(a_{b}+1\right)3^{b+4}}
+  \]
+  {\centering\includegraphics[width=0.66\textwidth]{assets/Fig-RuleNumber.pdf}\par}
+  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
+\end{frame}
+
+\begin{frame}{Example: The Ladder}
+  \begin{center}
+    \includegraphics[height=0.54\textheight]{assets/Fig-Ladder.pdf}
+  \end{center}
+  The signal $\pi_{i}(s,b)$ of a trader at a middle color $s$ sets its next color. A trader at either end
+  shows Buy or Sell to its followers and returns to color $0$ in the next step.
+  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
+\end{frame}
+
 \begin{frame}{Example: Queues and the Dealer}
   \begin{center}
     \includegraphics[width=0.88\textwidth]{assets/Fig-Queues-Dealer.pdf}
   \end{center}
-  Orders wait in a buy queue and a sell queue, where a Buy and a Sell at the front trade one share. The
-  dealer fills the orders left over at a price that keeps the product of its cash and its shares fixed.
+  After the traders update their intentions, orders join a buy queue and a sell queue, and the orders at the
+  two fronts trade one share. The dealer fills up to $L$ of the orders left over.
+  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
+\end{frame}
+
+\begin{frame}{Example: The Dealer's Price}
+  The dealer holds cash $W$ and shares $Q$, quotes the price $P=W/Q$, and keeps the product $WQ$ fixed, the
+  \href{https://doi.org/10.1007/978-3-031-07535-3_13}{constant-product rule} of automated market makers. With
+  the price $P_{t-1}$ and the shares $Q_{t-1}$ before step $t$, a net sale of $x_{t}$ shares by the dealer,
+  negative when it buys, moves the price to:
+  \[
+    \boxed{P_{t}=P_{t-1}\left(\frac{Q_{t-1}}{Q_{t-1}-x_{t}}\right)^{2}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Direction}: net buying by the traders ($x_{t}>0$) raises the price, and net selling lowers it.
+    \item \hilite{Depth}: the dealer starts with $Q_{0}=dN$ shares, and a larger depth $d$ moves the price less
+      for each share.
+  \end{itemize}
   \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
 \end{frame}
 
@@ -1020,20 +1071,17 @@
 
 % ---- next steps -------------------------------------------------------------------
 \begin{frame}{Next Steps}
-  Our market holds three ideas that CHEME 5820 develops into neural networks:
+  Like this course, CHEME 5820 has a beginning, a middle, and an end. A trader's hidden color is a hidden
+  state, and the chance that it looks at each trader it follows is an attention weight:
   \begin{itemize}\setlength{\itemsep}{0.45em}
-    \item \hilite{Hidden states}: a trader's hidden color is a hidden state, a memory of its past inputs
-      that its followers cannot see. Recurrent neural networks and long short-term memory (LSTM) networks keep a hidden state.
-    \item \hilite{Attention}: the chance that a trader looks at each trader it follows is an attention
-      weight. Transformers compute attention weights that decide how much each output reads from each
-      input.
-    \item \hilite{Graphs}: a graph neural network updates a vector of numbers at each node from the
-      vectors of the node's neighbors. On a molecular graph of atoms and bonds, graph neural networks
-      \href{https://arxiv.org/abs/1704.01212}{predict the properties of molecules}.
+    \item \hilite{The beginning}: clustering, the eigendecomposition and the singular value decomposition,
+      logistic regression, and kernel functions.
+    \item \hilite{The middle}: Hopfield networks, whose modern form recalls a pattern with attention
+      weights, Boltzmann machines, and embeddings.
+    \item \hilite{The end}: recurrent networks carry a hidden state, transformers compute attention
+      weights, and graph neural networks \href{https://arxiv.org/abs/1704.01212}{predict molecular properties}.
   \end{itemize}
-
-  \vspace{0.4em}
-  Our traders are handed their weights. A neural network learns its weights from data.
+  Our social traders are handed their weights. A neural network learns its weights from data.
   \slidenote{Next:}{\href{\rosterlink}{CHEME 5820, Machine Learning and Artificial Intelligence Methods
     for Engineers, Spring 2027}}
 \end{frame}

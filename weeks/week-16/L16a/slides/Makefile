@@ -8,7 +8,7 @@ BUILD_DIR ?= ../../../../build/slides/L16a
 
 STYLES := vnslides.sty vnslides-base.sty vnflow.sty
 SEAL := assets/cornell-seal.pdf
-FIGURE_STEMS := Fig-Hidden-Attention Fig-Queues-Dealer Fig-Panic-Run
+FIGURE_STEMS := Fig-Hidden-Attention Fig-RuleNumber Fig-Ladder Fig-Queues-Dealer Fig-Panic-Run
 FIGURES := $(foreach stem,$(FIGURE_STEMS),assets/$(stem).pdf)
 
 .DEFAULT_GOAL := slides
@@ -22,7 +22,7 @@ $(PDF): $(TEXFILE) $(STYLES) $(SEAL) $(FIGURES)
 	cp $(BUILD_DIR)/$(PDF) $(PDF)
 
 # Each figure folder builds the light PDF for notes and slides, which is copied
-# here unchanged. Fig-Hidden-Attention and Fig-Queues-Dealer are drawn in TikZ;
+# here unchanged. Fig-Hidden-Attention, Fig-RuleNumber, Fig-Ladder, and Fig-Queues-Dealer are drawn in TikZ;
 # Fig-Panic-Run is saved from a run of the example notebook.
 define COPY_FIGURE
 assets/$(1).pdf: ../figs/$(1)/$(1).pdf
