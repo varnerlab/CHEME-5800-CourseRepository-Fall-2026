@@ -2,7 +2,7 @@
 
 [PDF deck](CHEME-5800-L16a-Slides-Fall-2026.pdf) · [Editable LaTeX source](CHEME-5800-L16a-Slides-Fall-2026.tex)
 
-The 59-slide deck lists the key results and algorithms of the course in three parts, in the shape of the CHEME 5660 key results deck. Most result slides state one result in a box, with at most two bullets on what the result means; the slides on REST and MCP describe a request and a response instead. On the beginning and the middle, a "Used later" note says where the course used the result again. On the end, a "Builds on" note names the earlier results that each tool uses. The deck closes with eight slides on the [market example](../CHEME-5800-L16a-Example-SocialGraphMarket-Fall-2026.ipynb), Next Steps, and a closing slide.
+The 60-slide deck lists the key results and algorithms of the course in three parts, in the shape of the CHEME 5660 key results deck. Most result slides state one result in a box, with at most two bullets on what the result means; the slides on REST and MCP describe a request and a response instead. On the beginning and the middle, a "Used later" note says where the course used the result again. On the end, a "Builds on" note names the earlier results that each tool uses. The deck closes with eight slides on the [market example](../CHEME-5800-L16a-Example-SocialGraphMarket-Fall-2026.ipynb), two Next Steps slides, and a closing slide.
 
 **Review status:** Built on December 5, 2026, and synced with the lecture on December 6, 2026. The deck has no overfull or underfull boxes. It has not yet been reviewed by the instructor.
 
@@ -31,7 +31,7 @@ Requirements: XeLaTeX and `latexmk`. The PDF is written here; intermediate files
 | 16–29 | The middle: flux balance analysis, iterative methods and the spectral radius, the general iterative method, the singular value decomposition, ordinary least squares, ridge regression, k-fold cross-validation and its algorithm, the Perceptron convergence theorem, online Perceptron training, logistic regression, and gradient descent and its algorithm |
 | 30–48 | The end: the weighted majority algorithm, stochastic multi-armed bandits, Thompson sampling, Markov chains, Markov decision processes and value iteration, Q-learning, deep Q-learning, RESTful web services, the Model Context Protocol, linear state space models, explicit Euler, the classical fourth-order Runge–Kutta method, structured state space models, and the fit and forecast of a LegS model |
 | 49–57 | The market example: traders on a social graph, the four kinds of graphs and two kinds of traders, hidden colors and bins, base rules and the rule number, the ladder, the queues and the dealer, the dealer's price, and a panic on four kinds of graphs |
-| 58–59 | Next Steps, and the closing slide |
+| 58–60 | Next Steps: the key ideas in our market and the three parts of CHEME 5820, and the closing slide |
 
 ## Sources
 

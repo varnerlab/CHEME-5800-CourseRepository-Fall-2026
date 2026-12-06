@@ -1003,7 +1003,7 @@
 \begin{frame}{Example: Hidden Colors and Bins}
   Each social trader $i$ keeps a hidden color $s_{i}(t)\in\{-K,\dots,K\}$ and shows its followers Buy ($1$) at
   color $K$, Sell ($-1$) at color $-K$, and Hold ($0$) otherwise. The intention sum $c_{i}(t)$ adds the
-  intentions that trader $i$ reads from the $m_{i}$ traders it follows, and the bin rescales and rounds it:
+  intentions that trader $i$ reads in step $t$ from the $m_{i}$ traders it follows, and the bin rescales and rounds it:
   \[
     \boxed{\hat{c}_{i}(t)=\frac{4}{m_{i}}\,c_{i}(t),\qquad
       b_{i}(t)=\Bigl\lceil\hat{c}_{i}(t)-\tfrac{1}{2}\Bigr\rceil\in\{-4,\dots,4\}}
@@ -1054,7 +1054,7 @@
   \]
   \begin{itemize}\setlength{\itemsep}{0.45em}
     \item \hilite{Direction}: net buying by the traders ($x_{t}>0$) raises the price, and net selling lowers it.
-    \item \hilite{Depth}: the dealer starts with $Q_{0}=dN$ shares, and a larger depth $d$ moves the price less
+    \item \hilite{Depth}: for $N$ traders, the dealer starts with $Q_{0}=dN$ shares, and a larger depth $d$ moves the price less
       for each share.
   \end{itemize}
   \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
@@ -1070,17 +1070,33 @@
 \end{frame}
 
 % ---- next steps -------------------------------------------------------------------
-\begin{frame}{Next Steps}
-  Like this course, CHEME 5820 has a beginning, a middle, and an end. A trader's hidden color is a hidden
-  state, and the chance that it looks at each trader it follows is an attention weight:
+\begin{frame}{Next Steps: Key Ideas in Our Market}
+  Our agent-based market already holds several key ideas that CHEME 5820 develops further:
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \hilite{Neurons}: a neuron passes a weighted sum of its inputs through a nonlinear function. A social
+      trader adds up the intentions it reads, and its base rule turns the bin of that sum into a signal.
+    \item \hilite{Hidden states}: a hidden state is a memory of past inputs that we cannot see directly. A
+      trader's hidden color is a hidden state, because its followers see only Buy, Hold, or Sell.
+    \item \hilite{Attention weights}: an attention weight sets how much an output reads from each input. The
+      chance that a trader looks at each trader it follows is an attention weight.
+    \item \hilite{Graphs}: in a model on a graph, each node updates from its neighbors. Our social traders
+      update from the traders they follow.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Next Steps: CHEME 5820}
+  Like this course, CHEME 5820 has a beginning, a middle, and an end:
   \begin{itemize}\setlength{\itemsep}{0.45em}
     \item \hilite{The beginning}: clustering, the eigendecomposition and the singular value decomposition,
       logistic regression, and kernel functions.
     \item \hilite{The middle}: Hopfield networks, whose modern form recalls a pattern with attention
       weights, Boltzmann machines, and embeddings.
-    \item \hilite{The end}: recurrent networks carry a hidden state, transformers compute attention
-      weights, and graph neural networks \href{https://arxiv.org/abs/1704.01212}{predict molecular properties}.
+    \item \hilite{The end}: recurrent and LSTM networks carry a hidden state, transformers compute attention
+      weights, and graph neural networks \href{https://arxiv.org/abs/1704.01212}{predict the properties of
+      molecules}.
   \end{itemize}
+
+  \vspace{0.4em}
   Our social traders are handed their weights. A neural network learns its weights from data.
   \slidenote{Next:}{\href{\rosterlink}{CHEME 5820, Machine Learning and Artificial Intelligence Methods
     for Engineers, Spring 2027}}
