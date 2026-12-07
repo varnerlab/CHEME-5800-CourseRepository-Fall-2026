@@ -7,12 +7,10 @@
 % weeks without a deck (types, floating point, functions, text, stacks and queues, recursion, and
 % regularization) are written from their lecture notebooks. A "Used later" note names where the course used
 % a result again; on the slides of the end, a "Builds on" note names the earlier results. Notes name
-% topics, never lecture numbers. The example slides use the four TikZ figures of the lecture and two figures
-% of the example, which ../figs/Fig-Closed-Open and ../figs/Fig-Panic-Run save from runs of the notebook.
+% topics, never lecture numbers. The market example is taught from its notebook, not from this deck.
 \documentclass[aspectratio=169,11pt]{beamer}
 \usepackage{vnslides}
 \renewcommand{\vnlecturecode}{L16a}
-\newcommand{\examplelink}{https://github.com/varnerlab/CHEME-5800-CourseRepository-Fall-2026/blob/main/weeks/week-16/L16a/CHEME-5800-L16a-Example-SocialGraphMarket-Fall-2026.ipynb}
 \newcommand{\rosterlink}{https://classes.cornell.edu/browse/roster/SP27/class/CHEME/5820}
 
 % A part divider: the name of the part, then its topics.
@@ -1095,114 +1093,6 @@
   \textbf{\ink{Output:}} the output matrix $\mathbf{C}$, the one-step forecasts
   $\hat{\mathbf{u}}_{n+2},\dots,\hat{\mathbf{u}}_{T}$, and the fed-back forecast
   $\hat{\mathbf{u}}_{m+1},\dots,\hat{\mathbf{u}}_{T}$.
-\end{frame}
-
-% ---- the example ----------------------------------------------------------------
-\partframe{A Market on a Social Graph}{Graphs, Queues, and Hidden Colors}
-
-\begin{frame}{Example: Traders on a Social Graph}
-  \begin{center}
-    \includegraphics[height=0.54\textheight]{assets/Fig-Hidden-Attention.pdf}
-  \end{center}
-  Trader $i$ follows several traders and looks at some of them more often than others. Inside, trader $i$
-  keeps a hidden color, and its followers see only Buy, Hold, or Sell.
-  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
-\end{frame}
-
-\begin{frame}{Example: Graphs and Traders}
-  We build four kinds of graphs and two kinds of traders:
-  \begin{itemize}\setlength{\itemsep}{0.35em}
-    \item \hilite{Social graphs} decide whose Buy, Hold, or Sell intentions each trader can see:
-      \begin{itemize}\setlength{\itemsep}{0.15em}
-        \item On a grid, each social trader follows its four nearest neighbors.
-        \item On a random graph, each social trader follows traders chosen at random.
-        \item On a preferential-attachment graph, new traders prefer to follow traders with many followers,
-          and a few early traders become hubs.
-        \item A small-world graph is a ring of nearest neighbors with a few random shortcuts.
-      \end{itemize}
-    \item \hilite{Social traders} follow other traders on the graph. A policy, as in an MDP, moves each hidden color.
-    \item \hilite{Price-sensitive traders} follow no one and read only the price $P$. Each price-sensitive trader acts
-      only when the price lies outside a band around its own moving average.
-  \end{itemize}
-  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
-\end{frame}
-
-\begin{frame}{Example: Hidden Colors and Bins}
-  Social trader $i$ keeps a hidden color $s_{i}(t)\in\{-K,\dots,K\}$ and shows its followers Buy ($1$) at color $K$,
-  Sell ($-1$) at color $-K$, and Hold ($0$) otherwise. The intention sum $c_{i}(t)$ adds the intentions that
-  trader $i$ reads from the $m_{i}$ traders it follows, and the bin $b_{i}(t)$ rescales and rounds $c_{i}(t)$:
-  \[
-    \boxed{\hat{c}_{i}(t)=\frac{4}{m_{i}}\,c_{i}(t),\qquad
-      b_{i}(t)=\Bigl\lceil\hat{c}_{i}(t)-\tfrac{1}{2}\Bigr\rceil\in\{-4,\dots,4\}}
-  \]
-  \begin{itemize}\setlength{\itemsep}{0.45em}
-    \item \hilite{Rescale}: four times the average intention runs from $-4$ to $4$ on every graph, as the
-      intention sum does on the grid, where each social trader follows four traders.
-    \item \hilite{Round}: subtracting $\tfrac{1}{2}$ before the ceiling rounds $\hat{c}_{i}(t)$ to the nearest
-      integer, with halves rounded down.
-  \end{itemize}
-  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
-\end{frame}
-
-\begin{frame}{Example: Base Rules and the Rule Number}
-  A base rule has one signal $a_{b}$ for each bin $b$, and its rule number reads the digits $a_{b}+1$ in base 3:
-  \[
-    \boxed{\textstyle R=\sum_{b=-4}^{4}\left(a_{b}+1\right)3^{b+4}}
-  \]
-  {\centering\includegraphics[width=0.66\textwidth]{assets/Fig-RuleNumber.pdf}\par}
-  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
-\end{frame}
-
-\begin{frame}{Example: The Ladder}
-  \begin{center}
-    \includegraphics[height=0.54\textheight]{assets/Fig-Ladder.pdf}
-  \end{center}
-  The signal $\pi_{i}(s,b)$ of a trader at a middle color $s$ sets its next color. A trader at either end
-  shows Buy or Sell to its followers and returns to color $0$ in the next step.
-  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
-\end{frame}
-
-\begin{frame}{Example: Queues and the Dealer}
-  \begin{center}
-    \includegraphics[width=0.88\textwidth]{assets/Fig-Queues-Dealer.pdf}
-  \end{center}
-  After the traders update their intentions, orders join a buy queue and a sell queue, and the orders at the
-  two fronts trade one share. The dealer fills up to $L$ of the orders left over.
-  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
-\end{frame}
-
-\begin{frame}{Example: The Dealer's Price}
-  The dealer holds cash $W$ and shares $Q$, quotes the price $P=W/Q$, and keeps the product $WQ$ fixed, the
-  \href{https://doi.org/10.1007/978-3-031-07535-3_13}{constant-product rule} of automated market makers. With
-  the price $P_{t-1}$ and the shares $Q_{t-1}$ before step $t$, a net sale of $x_{t}$ shares by the dealer,
-  negative when the dealer buys, moves the price to:
-  \[
-    \boxed{P_{t}=P_{t-1}\left(\frac{Q_{t-1}}{Q_{t-1}-x_{t}}\right)^{2}}
-  \]
-  \begin{itemize}\setlength{\itemsep}{0.45em}
-    \item \hilite{Direction}: net buying by the traders ($x_{t}>0$) raises the price, and net selling lowers it.
-    \item \hilite{Depth}: for $N$ traders, the dealer starts with $Q_{0}=dN$ shares, and a larger depth $d$
-      moves the price less for each share.
-  \end{itemize}
-  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
-\end{frame}
-
-\begin{frame}{Example: Closed and Open Markets}
-  \begin{center}
-    \includegraphics[height=0.46\textheight]{assets/Fig-Closed-Open.pdf}
-  \end{center}
-  In the closed market, no new cash enters, and the rise of the price slows. In the open market, new players
-  with fresh cash take the seats of social traders, and the price rises to the starting cash of a new player.
-  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
-\end{frame}
-
-\begin{frame}{Example: A Panic on Four Kinds of Graphs}
-  \begin{center}
-    \includegraphics[height=0.48\textheight]{assets/Fig-Panic-Run.pdf}
-  \end{center}
-  The most-followed social traders intend to sell in every step for a few steps. The price
-  falls on every graph, and a long sell queue builds only on the preferential-attachment graph.
-  \slidenote{Example:}{\href{\examplelink}{Build a market on a social graph}}
 \end{frame}
 
 % ---- next steps -------------------------------------------------------------------

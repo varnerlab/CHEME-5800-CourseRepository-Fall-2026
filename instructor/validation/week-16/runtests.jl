@@ -200,6 +200,18 @@ end
         @test names(out.record) == ["step", "price", "buys", "sells", "matched", "dealer", "canceled", "rejected", "buyqueue", "sellqueue"]
         @test all(out.firstsell[i] == first(panicsteps) for i in group)            # counted from the start of the panic
         @test all((out.firstsell[i] == 0) || (out.firstsell[i] >= first(panicsteps)) for i in eachindex(out.firstsell))
+        N = length(counts)
+        K = div(market.policies[1].colors - 1, 2)
+        @test size(out.colors) == (number_of_steps, N) && size(out.cash) == (number_of_steps, N) && size(out.holdings) == (number_of_steps, N)
+        @test out.colors[end, :] == market.colors && out.cash[end, :] == market.cash && out.holdings[end, :] == market.holdings
+        @test all(-K .<= out.colors .<= K)                                        # every color is on the ladder
+        @test all(out.colors[panicsteps, group] .== -K)                           # the panic group sits at the Sell end
+        @test all(out.holdings .>= 0) && all(out.cash .>= 0.0)                    # a trader never owes a share or cash
+        twin = testmarket(5800)                                                   # the same market, stepped by hand
+        for t in 1:number_of_steps
+            step!(twin, t; panic = (t in panicsteps) ? group : Int64[])
+            @test out.colors[t, :] == twin.colors && out.cash[t, :] == twin.cash && out.holdings[t, :] == twin.holdings
+        end
         quiet = simulate(testmarket(5800), first(panicsteps) - 1)
         @test any(quiet.firstsell .> 0)                     # traders sell before the panic, and those sells are not counted above
         @test all(p > 0 for p in out.record.price)
@@ -293,6 +305,7 @@ end
         @test second_run.firstsell[5] == 12
         @test size(second_run.intentions) == (10, N) && second_run.intentions[end, :] == m.lastorders
         @test second_run.intentions[2, 5] == -1                                 # step 12 is row 2
+        @test second_run.colors[end, :] == m.colors && second_run.cash[end, :] == m.cash && second_run.holdings[end, :] == m.holdings
         # a closed market conserves cash and shares; an open market replaces traders with new players
         m = build(MySocialMarketModel, merge(settings, (dealer = newdealer(), refresh = 0.0)))
         totalcash = sum(m.cash) + m.dealer.cash
@@ -380,15 +393,23 @@ end
         @test sum(market.cash) + market.dealer.cash ≈
             nbvar(ws, :cash) * length(market.cash) + nbvar(ws, :starting_price) * nbvar(ws, :depth) * length(market.cash)
         @test nrow(closed.record) == nbvar(ws, :number_of_steps)
+        @test size(closed.cash) == (nbvar(ws, :number_of_steps), length(market.cash))   # the budgets the Task 2 pictures read
+        @test size(closed.holdings) == size(closed.cash) && size(nbvar(ws, :open_run).cash) == size(closed.cash)
+        for (kind, run) in runs                                                   # the hidden colors the Task 3 pictures read
+            @test size(run.panic.colors) == size(run.panic.intentions)
+        end
     end
 end
 
 @meeting "L16a" begin
     @testset "Example 1 Things to Try run" begin
-        tries = [(contrarian_fraction = 0.25,), (base_rule = 19305,), (number_of_colors = 7,)]   # the edits the notebook suggests
+        tries = [(contrarian_fraction = 0.25,), (base_rule = 19305,), (graph_kind = GridSocialGraph(),), (panic_length = 10,), (number_of_colors = 7,)]   # the edits the notebook suggests
         for try_settings in tries
             ws = run_example(EXAMPLE1; settings = merge((number_of_steps = 2000,), try_settings), render = true)
             @test length(nbvar(ws, :panic_runs)) == 4                             # every kind of graph ran
+            for (name, value) in pairs(try_settings)                              # the edit took effect
+                @test nbvar(ws, name) == value
+            end
         end
         ws = run_example(EXAMPLE1; settings = (number_of_steps = 2000, number_of_colors = 7))
         @test size(nbvar(ws, :policy).table) == (7, 9)                            # five middle colors, each with the base rule

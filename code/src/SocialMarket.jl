@@ -685,6 +685,10 @@ A NamedTuple with the fields
   panic does not count.
 - `intentions::Matrix{Int64}`: row `k` holds every trader's intention at the `k`-th step of this run
   (`1` Buy, `0` Hold, `-1` Sell), one column per trader.
+- `colors::Matrix{Int64}`: row `k` holds every trader's hidden color after the `k`-th step of this run, one
+  column per trader. A price-sensitive trader does not follow a policy and keeps color `0`.
+- `cash::Matrix{Float64}`: row `k` holds every trader's cash after the `k`-th step of this run.
+- `holdings::Matrix{Int64}`: row `k` holds the shares every trader owns after the `k`-th step of this run.
 
 ### Example
 ```julia
@@ -705,6 +709,9 @@ function simulate(market::MySocialMarketModel, number_of_steps::Int64; panicgrou
         dealer = Int64[], canceled = Int64[], rejected = Int64[], buyqueue = Int64[], sellqueue = Int64[]); # one row per step
     firstsell = zeros(Int64, N); # the first step each trader sold; 0 means not yet
     intentions = zeros(Int64, number_of_steps, N); # row k: every trader's intention at the k-th step of this run
+    colors = zeros(Int64, number_of_steps, N); # row k: every trader's hidden color after the k-th step
+    cash = zeros(Float64, number_of_steps, N); # row k: every trader's cash after the k-th step
+    holdings = zeros(Int64, number_of_steps, N); # row k: the shares every trader owns after the k-th step
     first_step = market.steps + 1; # the run continues from the last step of the market
     start = first_step; # the first step at which a Sell counts
     if !isempty(panicsteps) # with a panic, count from its first step
@@ -733,8 +740,11 @@ function simulate(market::MySocialMarketModel, number_of_steps::Int64; panicgrou
             matched = result.matched, dealer = result.dealer, canceled = result.canceled,
             rejected = result.rejected, buyqueue = result.buyqueue, sellqueue = result.sellqueue));
 
-        # every trader's intention, and the first Sell of each trader -
+        # every trader's intention, color, cash, and shares, and the first Sell of each trader -
         intentions[k, :] = market.lastorders;
+        colors[k, :] = market.colors;
+        cash[k, :] = market.cash;
+        holdings[k, :] = market.holdings;
         for i ∈ 1:N
             if (t >= start) && (market.lastorders[i] == -1) && (firstsell[i] == 0) # i intended to sell this step, for the first time
                 firstsell[i] = t;
@@ -742,8 +752,9 @@ function simulate(market::MySocialMarketModel, number_of_steps::Int64; panicgrou
         end
     end
 
-    # return the record, the first Sell steps, and the intentions -
-    return (record = record, firstsell = firstsell, intentions = intentions);
+    # return the record, the first Sell steps, and every trader's intention, color, cash, and shares -
+    return (record = record, firstsell = firstsell, intentions = intentions, colors = colors, cash = cash,
+        holdings = holdings);
 end
 
 """
