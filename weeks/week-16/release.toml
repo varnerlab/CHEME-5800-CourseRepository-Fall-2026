@@ -1,7 +1,7 @@
 schema_version = 2
 week = 16
 version = "1.0"
-status = "draft"
+status = "ready"
 cadence = "meeting"
 title = "The end of the beginning: the course in three parts, and a market on a social graph"
 languages = ["Julia"]
@@ -13,8 +13,10 @@ supporting_notebooks = [
 ]
 datasets = [
   "L16a/figs/Fig-Hidden-Attention/Fig-Hidden-Attention.svg",
+  "L16a/figs/Fig-Ladder/Fig-Ladder.svg",
   "L16a/figs/Fig-RuleNumber/Fig-RuleNumber.svg",
   "L16a/figs/Fig-Queues-Dealer/Fig-Queues-Dealer.svg",
+  "L16a/figs/Fig-Social-Graphs/Fig-Social-Graphs.svg",
   "L16a/slides/CHEME-5800-L16a-Slides-Fall-2026.pdf",
 ]
 student_paths = ["README.md", "L16a"]
