@@ -1,0 +1,107 @@
+% L16a example, Task 3: the four kinds of social graphs that the build(MySocialGraphModel, ...) function makes
+% (code/src/Factory.jl and the _followlists methods in code/src/SocialMarket.jl). Schematic only, with fewer
+% traders than the example: a circle is a social trader, a line joins two traders who follow each other, and an
+% arrow points from a trader to its follower, as in Fig-Hidden-Attention. Orange marks what each note names:
+% the links that wrap around the grid, the hubs of the preferential-attachment graph, and the links that moved
+% on the small-world ring. Drawn on December 7, 2026.
+\documentclass[tikz,border=6pt]{standalone}
+\input{schematic-style.tex}
+
+\begin{document}
+\begin{tikzpicture}[
+  trader/.style={circle, draw=vnink, fill=white, line width=0.8pt, minimum size=2.7mm, inner sep=0pt},
+  hub/.style={circle, draw=saorange, fill=orangefill, line width=1.1pt, minimum size=4.6mm, inner sep=0pt},
+  mutual/.style={draw=gdgray, line width=0.7pt},
+  follows/.style={draw=gdgray, line width=0.7pt, -{Latex[length=1.7mm, width=1.3mm]}, shorten >=0.4pt},
+  moved/.style={draw=saorange, line width=1.1pt, -{Latex[length=2.0mm, width=1.5mm]}, shorten >=0.4pt},
+  wrap/.style={draw=saorange, line width=1.0pt, dash pattern=on 2.2pt off 1.6pt},
+  title/.style={font=\sffamily\small\bfseries, anchor=base},
+  kind/.style={font=\ttfamily\footnotesize, text=gdgray, anchor=base},
+]
+  % the title, the setting, and the note of each panel
+  \foreach \x/\t/\k in {1.9/grid/GridSocialGraph(), 7.3/random/RandomSocialGraph(),
+                        12.7/preferential attachment/PreferentialSocialGraph(), 18.1/small world/SmallWorldSocialGraph()} {
+    \node[title] at (\x, 4.75) {\t};
+    \node[kind] at (\x, 4.32) {\k};
+  }
+  \node[note, anchor=north] at (1.9, -0.2) {each trader follows its four nearest\\neighbors, and the orange links\\wrap around to the opposite edge};
+  \node[note, anchor=north] at (7.3, -0.2) {each trader follows a random\\number of traders, at least one,\\chosen at random};
+  \node[note, anchor=north] at (12.7, -0.2) {new traders prefer to follow traders\\with many followers, and a few early\\traders become the orange hubs};
+  \node[note, anchor=north] at (18.1, -0.2) {each trader starts with its nearest\\traders on a ring, and the orange\\links moved to random traders};
+
+  % ================================================================ grid: 4 x 4, wrapping around
+  \foreach \c in {0,...,3} {
+    \foreach \r in {0,...,3} {
+      \node[trader] (g-\c-\r) at (0.5 + 0.93*\c, 0.5 + 0.93*\r) {};
+    }
+  }
+  \foreach \c [evaluate=\c as \n using int(\c+1)] in {0,...,2} {
+    \foreach \r in {0,...,3} {
+      \draw[mutual] (g-\c-\r) -- (g-\n-\r);
+      \draw[mutual] (g-\r-\c) -- (g-\r-\n);
+    }
+  }
+  \foreach \r in {0,...,3} {
+    \draw[wrap] (g-0-\r.west) -- ++(-0.34, 0);
+    \draw[wrap] (g-3-\r.east) -- ++(0.34, 0);
+    \draw[wrap] (g-\r-0.south) -- ++(0, -0.34);
+    \draw[wrap] (g-\r-3.north) -- ++(0, 0.34);
+  }
+
+  % ================================================================ random: 12 traders
+  \begin{scope}[shift={(5.4, 0)}]
+    \foreach \n/\x/\y in {1/0.5/3.3, 2/1.7/3.55, 3/3.2/3.25, 4/0.35/2.1, 5/1.45/2.4, 6/2.6/2.25,
+                          7/3.5/1.85, 8/0.8/0.95, 9/1.95/1.3, 10/3.05/0.8, 11/0.45/0.2, 12/2.15/0.2} {
+      \node[trader] (r\n) at (\x, \y) {};
+    }
+    \foreach \a/\b in {2/6, 3/5, 3/10, 4/8, 5/1, 5/10, 6/10, 7/4, 7/12, 8/3, 9/2, 9/6, 10/7, 10/8, 11/9,
+                       12/1, 12/4, 12/11} {
+      \draw[follows] (r\a) -- (r\b);
+    }
+  \end{scope}
+
+  % ================================================================ preferential attachment: 2 hubs, 10 traders
+  \begin{scope}[shift={(10.8, 0)}]
+    \node[hub] (h1) at (1.25, 2.35) {};
+    \node[hub] (h2) at (2.65, 1.5) {};
+    \foreach \n/\x/\y in {1/0.3/3.4, 2/1.45/3.6, 3/2.7/3.45, 4/3.6/2.65, 5/0.2/1.9, 6/0.45/0.75,
+                          7/1.35/0.25, 8/2.55/0.2, 9/3.6/0.75, 10/3.55/1.75} {
+      \node[trader] (p\n) at (\x, \y) {};
+    }
+    \foreach \b in {1, 2, 3, 5, 6, 7} { \draw[follows] (h1) -- (p\b); }
+    \foreach \b in {3, 4, 7, 8, 9, 10} { \draw[follows] (h2) -- (p\b); }
+    \draw[follows] (h1) -- (h2);
+    \draw[follows] (h2) to[bend right=25] (h1);
+    \draw[follows] (p2) -- (p3);
+    \draw[follows] (p6) -- (p7);
+  \end{scope}
+
+  % ================================================================ small world: a ring of 12, two nearest on each side
+  \begin{scope}[shift={(16.2, 0)}]
+    \foreach \n in {1,...,12} {
+      \node[trader] (s\n) at ({1.9 + 1.6*cos(90 - 30*(\n - 1))}, {1.9 + 1.6*sin(90 - 30*(\n - 1))}) {};
+    }
+    % the ring: each pair of traders one or two places apart follow each other
+    \foreach \a/\b in {1/2, 2/3, 3/4, 4/5, 5/6, 6/7, 7/8, 8/9, 9/10, 10/11, 11/12, 12/1,
+                       2/4, 3/5, 4/6, 6/8, 7/9, 8/10, 10/12, 11/1, 12/2} {
+      \draw[mutual] (s\a) -- (s\b);
+    }
+    % three moved links: the follower keeps no link to its old neighbor, who still follows it
+    \draw[follows] (s1) -- (s3);   % trader 1 stopped following trader 3
+    \draw[follows] (s5) -- (s7);   % trader 5 stopped following trader 7
+    \draw[follows] (s9) -- (s11);  % trader 9 stopped following trader 11
+    \draw[moved] (s7) -- (s1);     % trader 1 follows trader 7 instead
+    \draw[moved] (s10) -- (s5);    % trader 5 follows trader 10 instead
+    \draw[moved] (s3) -- (s9);     % trader 9 follows trader 3 instead
+  \end{scope}
+
+  % ================================================================ the legend
+  \def\ly{-1.75}
+  \node[trader] at (3.7, \ly) {};
+  \node[note, anchor=west] at (3.95, \ly) {a social trader};
+  \draw[mutual] (6.6, \ly) -- (7.25, \ly);
+  \node[note, anchor=west] at (7.4, \ly) {two traders follow each other};
+  \draw[follows] (12.2, \ly) -- (12.85, \ly);
+  \node[note, anchor=west] at (13.0, \ly) {an arrow points to the follower};
+\end{tikzpicture}
+\end{document}

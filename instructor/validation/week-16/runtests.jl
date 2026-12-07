@@ -371,12 +371,30 @@ end
 
 @meeting "L16a" begin
     @testset "Example 1 runs" begin
+        for c in JSON.parsefile(EXAMPLE1)["cells"]                                # every figure the example shows exists
+            for m in eachmatch(r"src=\"(figs/[^\"]+)\"", join(c["source"]))
+                @test isfile(joinpath(dirname(EXAMPLE1), m.captures[1]))
+            end
+        end
         ws = run_example(EXAMPLE1; render = true)
         policy = nbvar(ws, :policy)
         n = nbvar(ws, :number_of_colors)
         K = div(n - 1, 2)
-        @test policy.rules == Dict(s => nbvar(ws, :base_rule) for s in (-K + 1):(K - 1))  # every middle color uses the base rule
-        @test policy.table == samepolicy(nbvar(ws, :base_rule), n).table
+        rules = nbvar(ws, :policy_rules)
+        @test policy.rules == rules                                               # the policy holds the rules of the settings
+        for s in (-K + 1):(K - 1), b in -4:4                                      # each middle row repeats the digits of its base rule
+            @test policy.table[s + K + 1, b + 5] == s + digits(rules[s], base = 3, pad = 9)[b + 5] - 1
+        end
+        @test all(policy.table[[1, n], :] .== 0)                                  # both ends return to color 0
+        @test nbvar(ws, :rule_number) == rules[0]                                 # the rule-number cell starts from the signals of the default rule
+        cell = only(c for c in JSON.parsefile(EXAMPLE1)["cells"] if c["id"] == "rule-number")
+        pattern = r"signals = \[[^\]]*\];"
+        @test occursin(pattern, join(cell["source"]))
+        for signals in (fill(1, 9), [fill(-1, 8); 1], [1; fill(-1, 8)], [0, 1, -1, 1, 0, -1, 1, 0, 1])   # every bin, the first and the last alone
+            source = replace(join(cell["source"]), pattern => "signals = $(repr(signals));")
+            R = Base.include_string(Module(), source)
+            @test digits(R, base = 3, pad = 9) .- 1 == signals                    # the digits of R give back the signals, bin -4 first
+        end
         panicsteps = nbvar(ws, :panic_start):(nbvar(ws, :panic_start) + nbvar(ws, :panic_length) - 1)
         runs = nbvar(ws, :panic_runs)
         @test Set(typeof.(collect(keys(runs)))) ==
@@ -384,7 +402,9 @@ end
         for (kind, run) in runs                                                   # the panic and the quiet run share their history
             before = nbvar(ws, :panic_start) - 1
             @test run.panic.record.price[1:before] == run.quiet.record.price[1:before]
+            @test run.panic.colors[1:before, :] == run.quiet.colors[1:before, :]   # every hidden color matches too
             @test nrow(run.panic.record) == nrow(run.quiet.record)
+            @test length(run.group) == nbvar(ws, :panic_size)                     # the panic group is not empty
             @test all(run.panic.intentions[panicsteps, run.group] .== -1)        # the group intends to sell in every panic step
             @test nrow(run.panic.record) == size(run.panic.intentions, 1)
         end
@@ -398,21 +418,58 @@ end
         for (kind, run) in runs                                                   # the hidden colors the Task 3 pictures read
             @test size(run.panic.colors) == size(run.panic.intentions)
         end
+        before = nbvar(ws, :panic_start) - 1                                      # the last quiet step
+        @test nbvar(ws, :contrarian_fraction) == 0                                # the default: no contrarians
+        @test runs[nbvar(ws, :graph_kind)].quiet.record.price[1:before] == closed.record.price[1:before]   # the quiet steps repeat Task 2
+        @test runs[nbvar(ws, :graph_kind)].quiet.colors[1:before, :] == closed.colors[1:before, :]
+        quarter = div(before, 4)                                                  # the first quarter of the quiet steps
+        half = div(before, 2)                                                     # the second half of the quiet steps
+        flat = 0.05                                                               # a flat price stays within 5% of its last quiet value
+        jump = 2                                                                  # an early jump at least doubles the starting price
+        N = nbvar(ws, :number_of_traders)
+        preferential = runs[PreferentialSocialGraph()].quiet
+        for kind in (GridSocialGraph(), RandomSocialGraph(), SmallWorldSocialGraph())   # the reading of the Task 3 price figure
+            q = runs[kind].quiet
+            price = q.record.price
+            @test maximum(price[1:quarter]) > jump * price[1]                     # the price jumps early
+            @test (maximum(price[half:before]) - minimum(price[half:before])) / price[before] < flat   # flat well before the panic
+            sellonly = count(i -> (q.cash[before, i] < price[before]) && (q.holdings[before, i] >= 1), 1:N)
+            @test sellonly > N / 2                                                # most traders can back only a Sell order
+            @test preferential.record.price[quarter] < price[quarter]             # the preferential price climbs later
+        end
+        price = preferential.record.price
+        @test maximum(price[1:quarter]) < jump * price[1]                         # no early jump on the preferential graph
+        @test price[before] > (1 + flat) * price[half]                            # it climbs in the second half
+        both = count(i -> (preferential.cash[before, i] >= price[before]) && (preferential.holdings[before, i] >= 1), 1:N)
+        @test both > N / 2                                                        # most traders can still back both orders
     end
 end
 
 @meeting "L16a" begin
     @testset "Example 1 Things to Try run" begin
-        tries = [(contrarian_fraction = 0.25,), (base_rule = 19305,), (graph_kind = GridSocialGraph(),), (panic_length = 10,), (number_of_colors = 7,)]   # the edits the notebook suggests
+        seven = (number_of_colors = 7, policy_rules = Dict(s => 6426 for s in -2:2), contrarian_rules = Dict(s => 377 for s in -2:2))
+        tries = [(contrarian_fraction = 0.25,), (policy_rules = Dict(-1 => 19305, 0 => 19305, 1 => 19305),),
+                 (policy_rules = Dict(-1 => 6426, 0 => 6426, 1 => 377),), (graph_kind = GridSocialGraph(),),
+                 (panic_length = 10,), seven, merge(seven, (contrarian_fraction = 0.25,))]   # the edits the notebook suggests
         for try_settings in tries
             ws = run_example(EXAMPLE1; settings = merge((number_of_steps = 2000,), try_settings), render = true)
             @test length(nbvar(ws, :panic_runs)) == 4                             # every kind of graph ran
             for (name, value) in pairs(try_settings)                              # the edit took effect
                 @test nbvar(ws, name) == value
             end
+            @test nbvar(ws, :policy).rules == nbvar(ws, :policy_rules)           # the policy uses the edited rules
+            @test nbvar(ws, :policy).colors == nbvar(ws, :number_of_colors)
+            if nbvar(ws, :contrarian_fraction) == 0                               # without contrarians, the quiet steps repeat Task 2
+                quiet_steps = min(nbvar(ws, :panic_start) - 1, nbvar(ws, :number_of_steps))
+                @test nbvar(ws, :panic_runs)[nbvar(ws, :graph_kind)].quiet.record.price[1:quiet_steps] ==
+                    nbvar(ws, :closed_run).record.price[1:quiet_steps]
+                @test nbvar(ws, :panic_runs)[nbvar(ws, :graph_kind)].quiet.colors[1:quiet_steps, :] ==
+                    nbvar(ws, :closed_run).colors[1:quiet_steps, :]
+            end
         end
-        ws = run_example(EXAMPLE1; settings = (number_of_steps = 2000, number_of_colors = 7))
-        @test size(nbvar(ws, :policy).table) == (7, 9)                            # five middle colors, each with the base rule
+        ws = run_example(EXAMPLE1; settings = merge((number_of_steps = 2000,), seven))
+        @test size(nbvar(ws, :policy).table) == (7, 9)                            # five middle colors, each with its base rule
+        @test nbvar(ws, :policy).rules == seven.policy_rules
     end
 end
 
