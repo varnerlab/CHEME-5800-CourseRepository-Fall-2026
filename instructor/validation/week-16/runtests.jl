@@ -127,6 +127,13 @@ end
             j = first(g.followed[i])
             (d, _) = findshortestpath(s, s.nodes[j]; algorithm = DijkstraAlgorithm())
             @test d[i] == 1.0 && d[j] == 0.0
+            xy = traderpositions(g)                                            # the picture of the graph
+            @test size(xy) == (N, 2)
+            @test all(isfinite, xy) && all(-1.0 .<= xy .<= 1.0)                # every trader inside the picture
+            @test traderpositions(build(MySocialGraphModel, settings)) == xy   # the seed fixes the picture
+            links = traderlinks(g)
+            @test all(i < j for (i, j) in links) && allunique(links)           # each pair once
+            @test all((j in g.followed[i]) || (i in g.followed[j]) for (i, j) in links)
         end
         grid = build(MySocialGraphModel, (kind = GridSocialGraph(), number_of_traders = N, mean_followed = 4,
             attention = (1.0, 1.0), number_of_price_sensitive = 0, rewire = 0.0, seed = 1))
@@ -139,6 +146,33 @@ end
         rnd = build(MySocialGraphModel, merge(large, (kind = RandomSocialGraph(),)))
         @test maximum(followercounts(pa)) > 2 * maximum(followercounts(rnd))   # hubs form only by preference
         @test sum(followercounts(pa)) == sum(length.(pa.followed))
+        side = isqrt(N)
+        gxy = traderpositions(grid)
+        @test length(unique(gxy[:, 1])) == side && length(unique(gxy[:, 2])) == side   # a lattice
+        @test gxy[1, 1] < gxy[2, 1] && gxy[1, 2] > gxy[side + 1, 2]                   # row by row, the first row on top
+        @test length(traderlinks(grid)) == 2 * side * (side - 1)                      # no wrap-around links
+        ring = build(MySocialGraphModel, (kind = SmallWorldSocialGraph(), number_of_traders = N, mean_followed = 4,
+            attention = (0.5, 1.0), number_of_price_sensitive = 4, rewire = 0.1, seed = 5800))
+        rxy = traderpositions(ring)
+        @test all(abs(sqrt(rxy[k, 1]^2 + rxy[k, 2]^2) - 1.0) < 1e-9 for k in 1:N)    # a ring
+        pxy = traderpositions(pa)
+        r = [sqrt(pxy[k, 1]^2 + pxy[k, 2]^2) for k in 1:400]
+        @test r[argmax(followercounts(pa))] < median(r)                              # the biggest hub sits near the middle
+        notebook = build(MySocialGraphModel, (kind = PreferentialSocialGraph(), number_of_traders = 225, mean_followed = 4,
+            attention = (0.5, 1.0), number_of_price_sensitive = 20, rewire = 0.1, seed = 5800))  # the example's graph
+        linked = Set{Int64}()
+        for (i, j) in traderlinks(notebook)
+            push!(linked, i, j)
+        end
+        lonely = setdiff(1:225, linked)                                              # traders with no links
+        @test !isempty(lonely)
+        nxy = traderpositions(notebook)
+        radius = [sqrt(nxy[k, 1]^2 + nxy[k, 2]^2) for k in 1:225]
+        @test all(abs(radius[k] - 1.0) < 1e-9 for k in lonely)                       # a trader with no links sits on the outer ring
+        @test all(radius[k] <= 0.85 + 1e-9 for k in linked)                          # the linked traders fill the middle
+        @test maximum(radius[k] for k in linked) > 0.85 - 1e-9                       # and reach the edge of the middle
+        inside = count(radius[k] <= 0.85 / 2 for k in linked) / length(linked)      # the share of linked traders inside half the radius
+        @test abs(inside - 0.25) < 0.02                                              # the dots fill the middle evenly: a quarter of the area holds a quarter of the traders
     end
 end
 
@@ -376,6 +410,14 @@ end
                 @test isfile(joinpath(dirname(EXAMPLE1), m.captures[1]))
             end
         end
+        for id in ("budget-plot", "colors-plot")                                 # the time slices draw the graph, not tiles
+            source = join(only(c for c in JSON.parsefile(EXAMPLE1)["cells"] if c["id"] == id)["source"])
+            @test occursin("traderpositions", source) && occursin("traderlinks", source)
+            @test !occursin("heatmap", source)
+        end
+        for kind in (RandomSocialGraph(), SmallWorldSocialGraph())               # the two kinds no other run renders
+            run_example(EXAMPLE1; settings = (number_of_steps = 2000, graph_kind = kind), render = true)
+        end
         ws = run_example(EXAMPLE1; render = true)
         policy = nbvar(ws, :policy)
         n = nbvar(ws, :number_of_colors)
@@ -415,6 +457,16 @@ end
         @test nrow(closed.record) == nbvar(ws, :number_of_steps)
         @test size(closed.cash) == (nbvar(ws, :number_of_steps), length(market.cash))   # the budgets the Task 2 pictures read
         @test size(closed.holdings) == size(closed.cash) && size(nbvar(ws, :open_run).cash) == size(closed.cash)
+        T = nbvar(ws, :number_of_steps)                                           # the Task 2 reading of the last pictures
+        opened = nbvar(ws, :open_run)
+        traders = 1:length(market.cash)
+        closed_sell_only = count(closed.cash[T, i] < closed.record.price[T] && closed.holdings[T, i] >= 1 for i in traders)
+        closed_both = count(closed.cash[T, i] >= closed.record.price[T] && closed.holdings[T, i] >= 1 for i in traders)
+        open_both = count(opened.cash[T, i] >= opened.record.price[T] && opened.holdings[T, i] >= 1 for i in traders)
+        @test closed_sell_only > length(traders) / 2                              # by the last step, most closed traders can only sell
+        @test open_both > closed_both                                             # and more open traders can buy or sell
+        reading = join(only(c for c in JSON.parsefile(EXAMPLE1)["cells"] if c["id"] == "task-3")["source"])
+        @test occursin("By the last step, most traders of the closed market can only sell.", reading)   # the text names the step the claim holds at
         for (kind, run) in runs                                                   # the hidden colors the Task 3 pictures read
             @test size(run.panic.colors) == size(run.panic.intentions)
         end

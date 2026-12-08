@@ -337,6 +337,268 @@ function followercounts(graph::MySocialGraphModel)::Vector{Int64}
     return counts;
 end
 
+# -- PICTURES OF A SOCIAL GRAPH ------------------------------------------------------------------ #
+# traderpositions(...) gives the place of each trader in a picture of the graph, and traderlinks(...)
+# gives the links to draw. Julia picks the _positions(...) method below that matches the kind of graph,
+# as it does for _followlists(...): each kind of graph keeps its own shape.
+
+"""
+    traderlinks(graph::MySocialGraphModel) -> Vector{Tuple{Int64, Int64}}
+
+List the links to draw in a picture of the social graph. A link joins two traders when one of them
+follows the other. Each pair of traders appears once, with the smaller trader number first.
+
+On a `GridSocialGraph`, the links that wrap around from one edge of the grid to the opposite edge are
+left out, because in a picture they would cross the whole grid.
+
+### Arguments
+- `graph::MySocialGraphModel`: the social graph.
+
+### Returns
+A `Vector{Tuple{Int64, Int64}}`: each entry `(i, j)`, with `i < j`, is a pair of traders where `i`
+follows `j`, `j` follows `i`, or both.
+
+### Example
+```julia
+links = traderlinks(graph);
+(i, j) = first(links); # one of these two traders follows the other
+```
+"""
+function traderlinks(graph::MySocialGraphModel)::Vector{Tuple{Int64, Int64}}
+
+    # initialize -
+    N = length(graph.followed); # the number of traders
+    side = isqrt(N); # the side of the square, used only by the grid
+    is_grid = (graph.kind isa GridSocialGraph); # does the graph wrap around the edges of a grid?
+    links = Tuple{Int64, Int64}[]; # the pairs of traders to draw
+    seen = Set{Tuple{Int64, Int64}}(); # the pairs we have already kept
+
+    # main loop: each trader i and each trader j that i follows -
+    for i ∈ 1:N
+        for j ∈ graph.followed[i]
+            pair = (min(i, j), max(i, j)); # the smaller trader number first
+
+            # on the grid, trader k sits in row div(k - 1, side) + 1 and column mod1(k, side) -
+            keep = true;
+            if is_grid == true
+                row_gap = abs(div(i - 1, side) - div(j - 1, side)); # how many rows apart
+                column_gap = abs(mod1(i, side) - mod1(j, side)); # how many columns apart
+                if (row_gap > 1) || (column_gap > 1) # the link wraps around an edge
+                    keep = false;
+                end
+            end
+
+            # keep each pair once -
+            if (keep == true) && (in(pair, seen) == false)
+                push!(links, pair);
+                push!(seen, pair);
+            end
+        end
+    end
+
+    # return the links -
+    return links;
+end
+
+"""
+    traderpositions(graph::MySocialGraphModel; seed::Int64 = 5800) -> Array{Float64, 2}
+
+Find the place of each trader in a picture of the social graph. Each kind of graph keeps its own shape:
+
+- `GridSocialGraph()`: the traders sit on the grid, row by row from the top left, as the grid numbers them.
+- `SmallWorldSocialGraph()`: the traders sit on a ring in trader-number order, with trader 1 at the top.
+- `RandomSocialGraph()` and `PreferentialSocialGraph()`: a spring layout. Each link pulls its two
+  traders together, and every pair of traders pushes apart. A trader with many links ends up near
+  the middle. The traders then spread evenly over a circle, so the dots do not pile up in the
+  middle: each trader keeps its direction from the middle, and the traders keep their order of
+  distance from the middle. A trader with no links, one who follows no one and has no followers,
+  sits on a ring around the picture.
+
+The same graph and the same seed give the same picture.
+
+### Arguments
+- `graph::MySocialGraphModel`: the social graph.
+- `seed::Int64 = 5800`: the seed of the random start of the spring layout.
+
+### Returns
+An `Array{Float64, 2}` with one row per trader: column 1 is the `x` and column 2 is the `y` of the
+trader, each from `-1` to `1`.
+
+### Example
+```julia
+positions = traderpositions(graph; seed = 5800);
+(x, y) = (positions[1, 1], positions[1, 2]); # the place of trader 1
+```
+"""
+function traderpositions(graph::MySocialGraphModel; seed::Int64 = 5800)::Array{Float64, 2}
+
+    # initialize -
+    rng = Xoshiro(seed); # the random numbers of the spring layout
+
+    # Julia picks the method that matches the kind of graph -
+    return _positions(graph.kind, graph, rng);
+end
+
+# the grid: trader k sits in row r and column c, with k = (r - 1) ⋅ side + c, and the first row on top -
+function _positions(kind::GridSocialGraph, graph::MySocialGraphModel, rng::AbstractRNG)::Array{Float64, 2}
+
+    # initialize -
+    N = length(graph.followed); # the number of traders
+    side = isqrt(N); # the side of the square
+    positions = zeros(Float64, N, 2); # row k: the x and y of trader k
+
+    # each trader in turn: columns run left to right, rows run top to bottom -
+    for k ∈ 1:N
+        r = div(k - 1, side) + 1; # the row of trader k
+        c = mod1(k, side); # the column of trader k
+        positions[k, 1] = -1.0 + 2.0 * (c - 1) / (side - 1); # column 1 at x = -1, column side at x = 1
+        positions[k, 2] = 1.0 - 2.0 * (r - 1) / (side - 1); # row 1 at y = 1, row side at y = -1
+    end
+
+    # return the positions -
+    return positions;
+end
+
+# the small world: the traders sit on a ring in trader-number order, trader 1 at the top, then clockwise -
+function _positions(kind::SmallWorldSocialGraph, graph::MySocialGraphModel, rng::AbstractRNG)::Array{Float64, 2}
+
+    # initialize -
+    N = length(graph.followed); # the number of traders
+    positions = zeros(Float64, N, 2); # row i: the x and y of trader i
+
+    # each trader in turn, one step of 2π/N around the ring -
+    for i ∈ 1:N
+        θ = π / 2 - 2 * π * (i - 1) / N; # the angle of trader i
+        positions[i, 1] = cos(θ);
+        positions[i, 2] = sin(θ);
+    end
+
+    # return the positions -
+    return positions;
+end
+
+# the random graph: a spring layout -
+function _positions(kind::RandomSocialGraph, graph::MySocialGraphModel, rng::AbstractRNG)::Array{Float64, 2}
+    return _springlayout(graph, rng);
+end
+
+# the preferential-attachment graph: a spring layout, which pulls the hubs to the middle -
+function _positions(kind::PreferentialSocialGraph, graph::MySocialGraphModel, rng::AbstractRNG)::Array{Float64, 2}
+    return _springlayout(graph, rng);
+end
+
+# a spring layout (Fruchterman and Reingold, 1991) of the traders with links: every pair of them pushes apart,
+# and each link pulls its two traders together. Then the linked traders spread evenly over a circle, and a trader
+# with no links sits on a ring around the picture -
+function _springlayout(graph::MySocialGraphModel, rng::AbstractRNG)::Array{Float64, 2}
+
+    # initialize -
+    N = length(graph.followed); # the number of traders
+    links = traderlinks(graph); # the pairs of traders that pull together
+    number_of_iterations = 300; # the number of moves
+    inner_radius = 0.85; # the linked traders fill a circle of this radius, inside the ring of radius 1
+    start_temperature = 0.1; # the largest move in the first iteration; it falls to 0 by the last
+    gravity = 0.1; # the strength of the pull to the middle, which keeps small groups of linked traders close
+    smallest = 1e-3; # the smallest distance, so two traders at the same place do not divide by zero
+    positions = zeros(Float64, N, 2); # row i: the x and y of trader i
+    for i ∈ 1:N
+        positions[i, 1] = 2.0 * rand(rng) - 1.0; # a random start in the square from -1 to 1
+        positions[i, 2] = 2.0 * rand(rng) - 1.0;
+    end
+
+    # the traders with at least one link, and the traders with none -
+    has_link = fill(false, N); # has_link[i] is true when trader i follows someone or has a follower
+    for (i, j) ∈ links
+        has_link[i] = true;
+        has_link[j] = true;
+    end
+    linked = [i for i ∈ 1:N if has_link[i] == true]; # the traders the spring layout moves
+    lonely = [i for i ∈ 1:N if has_link[i] == false]; # the traders on the ring
+    M = length(linked); # the number of linked traders
+    k = sqrt(4.0 / max(M, 1)); # the ideal distance between linked traders, for M traders in a square of area 4
+
+    # main loop: move the linked traders -
+    for iteration ∈ 1:number_of_iterations
+        temperature = start_temperature * (1.0 - (iteration - 1) / number_of_iterations); # the largest move now
+        move = zeros(Float64, N, 2); # row i: the move of trader i in this iteration
+
+        # every pair of linked traders pushes apart, with a force k^2 / distance -
+        for a ∈ 1:M
+            for b ∈ (a + 1):M
+                i = linked[a];
+                j = linked[b];
+                dx = positions[i, 1] - positions[j, 1];
+                dy = positions[i, 2] - positions[j, 2];
+                distance = max(sqrt(dx^2 + dy^2), smallest);
+                push = k^2 / distance; # the size of the force
+                move[i, 1] = move[i, 1] + (dx / distance) * push;
+                move[i, 2] = move[i, 2] + (dy / distance) * push;
+                move[j, 1] = move[j, 1] - (dx / distance) * push;
+                move[j, 2] = move[j, 2] - (dy / distance) * push;
+            end
+        end
+
+        # each link pulls its two traders together, with a force distance^2 / k -
+        for (i, j) ∈ links
+            dx = positions[i, 1] - positions[j, 1];
+            dy = positions[i, 2] - positions[j, 2];
+            distance = max(sqrt(dx^2 + dy^2), smallest);
+            pull = distance^2 / k; # the size of the force
+            move[i, 1] = move[i, 1] - (dx / distance) * pull;
+            move[i, 2] = move[i, 2] - (dy / distance) * pull;
+            move[j, 1] = move[j, 1] + (dx / distance) * pull;
+            move[j, 2] = move[j, 2] + (dy / distance) * pull;
+        end
+
+        # a weak pull to the middle, then a move no longer than the temperature -
+        for i ∈ linked
+            move[i, 1] = move[i, 1] - gravity * positions[i, 1];
+            move[i, 2] = move[i, 2] - gravity * positions[i, 2];
+            size_of_move = max(sqrt(move[i, 1]^2 + move[i, 2]^2), 1e-9);
+            step_size = min(size_of_move, temperature);
+            positions[i, 1] = positions[i, 1] + (move[i, 1] / size_of_move) * step_size;
+            positions[i, 2] = positions[i, 2] + (move[i, 2] / size_of_move) * step_size;
+        end
+    end
+
+    # center the linked traders on their average place -
+    if M > 0
+        x_middle = 0.0; # the average x of the linked traders
+        y_middle = 0.0; # the average y of the linked traders
+        for i ∈ linked
+            x_middle = x_middle + positions[i, 1] / M;
+            y_middle = y_middle + positions[i, 2] / M;
+        end
+        for i ∈ linked
+            positions[i, 1] = positions[i, 1] - x_middle;
+            positions[i, 2] = positions[i, 2] - y_middle;
+        end
+
+        # spread the linked traders evenly over the circle of radius inner_radius, so the dots do not pile up in the middle.
+        # Each trader keeps its angle, and the m-th nearest to the middle moves to the radius inner_radius ⋅ √(m / M):
+        # a circle of radius inner_radius ⋅ √(m / M) holds the share m / M of the area, and m of the traders -
+        distances = [sqrt(positions[i, 1]^2 + positions[i, 2]^2) for i ∈ linked]; # the distance of each linked trader from the middle
+        order = sortperm(distances); # the linked traders, from the nearest to the middle to the farthest
+        for m ∈ 1:M
+            i = linked[order[m]]; # the m-th nearest trader to the middle
+            θ = atan(positions[i, 2], positions[i, 1]); # the angle of trader i
+            r = inner_radius * sqrt(m / M); # the new distance of trader i from the middle
+            positions[i, 1] = r * cos(θ);
+            positions[i, 2] = r * sin(θ);
+        end
+    end
+
+    # the traders with no links sit on the ring of radius 1, in trader-number order, starting at the top -
+    for m ∈ eachindex(lonely)
+        θ = π / 2 - 2 * π * (m - 1) / length(lonely); # the angle of the m-th trader with no links
+        positions[lonely[m], 1] = cos(θ);
+        positions[lonely[m], 2] = sin(θ);
+    end
+
+    # return the positions -
+    return positions;
+end
+
 # -- THE MARKET ---------------------------------------------------------------------------------- #
 
 """

@@ -263,6 +263,7 @@ export AbstractSocialGraphKind, GridSocialGraph, RandomSocialGraph, Preferential
 export MySocialGraphModel; # whom each trader follows, and the chance it looks
 export searchgraph; # the social graph as a course directed graph, for findshortestpath(...)
 export followercounts; # the number of followers of each trader
+export traderpositions, traderlinks; # where each trader sits in a picture of the graph, and the links to draw
 export MyOrderModel; # one order in a queue: the trader, the side (1 Buy, -1 Sell), and the step it was placed
 export MyDealerModel, dealerprice; # the constant-product dealer and its price
 export MySocialMarketModel; # the market: graph, policies, dealer, trader colors, and the two queues
