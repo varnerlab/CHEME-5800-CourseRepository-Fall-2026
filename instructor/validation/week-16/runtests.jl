@@ -10,6 +10,11 @@ include(joinpath(@__DIR__, "..", "release_scope.jl"))
 # Plot rendering runs in CI without a window server.
 get!(ENV, "GKSwstype", "100")
 
+# A random-number generator that gives the same number every time, so every trader of a spring layout starts at
+# the same point. The tests use it to check that the layout never divides by zero.
+struct SameStartRNG <: Random.AbstractRNG end
+Random.rand(::SameStartRNG, ::Random.SamplerTrivial{Random.CloseOpen01{Float64}}) = 0.3
+
 released("L16a") && include(joinpath(WEEK_ROOT, "L16a", "Include.jl"))
 const LECTURE = joinpath(WEEK_ROOT, "L16a", "CHEME-5800-L16a-Lecture-TheEndOfTheBeginning-Fall-2026.ipynb")
 const EXAMPLE1 = joinpath(WEEK_ROOT, "L16a", "CHEME-5800-L16a-Example-SocialGraphMarket-Fall-2026.ipynb")
@@ -173,6 +178,23 @@ end
         @test maximum(radius[k] for k in linked) > 0.85 - 1e-9                       # and reach the edge of the middle
         inside = count(radius[k] <= 0.85 / 2 for k in linked) / length(linked)      # the share of linked traders inside half the radius
         @test abs(inside - 0.25) < 0.02                                              # the dots fill the middle evenly: a quarter of the area holds a quarter of the traders
+        linked_list = sort(collect(linked))
+        distance(i, j) = sqrt((nxy[i, 1] - nxy[j, 1])^2 + (nxy[i, 2] - nxy[j, 2])^2)
+        link_mean = sum(distance(i, j) for (i, j) in traderlinks(notebook)) / length(traderlinks(notebook))
+        pair_mean = sum(distance(linked_list[a], linked_list[b]) for a in eachindex(linked_list) for b in (a + 1):length(linked_list)) /
+            (length(linked_list) * (length(linked_list) - 1) / 2)
+        @test link_mean < 0.75 * pair_mean                                           # the springs pull linked traders together: a link is shorter than a random pair
+        same = VLDataScienceMachineLearningPackage._springlayout(notebook, SameStartRNG())   # every trader starts at the same point
+        @test all(isfinite, same) && all(-1.0 .<= same .<= 1.0)                     # no division by zero
+        handmade = MySocialGraphModel()                                              # a grid built by hand, not by build(...)
+        handmade.kind = GridSocialGraph()
+        handmade.followed = [Int64[] for _ in 1:10]
+        handmade.attention = [Float64[] for _ in 1:10]
+        handmade.pricesensitive = Int64[]
+        @test_throws ArgumentError traderpositions(handmade)                         # 10 traders do not fill a square
+        handmade.followed = [Int64[]]
+        handmade.attention = [Float64[]]
+        @test_throws ArgumentError traderpositions(handmade)                         # one trader is not a lattice
     end
 end
 

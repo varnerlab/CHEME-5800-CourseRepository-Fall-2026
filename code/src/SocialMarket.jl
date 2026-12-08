@@ -14,6 +14,8 @@
 #   neighborhoodbin(...)  the bin (-4 to 4) of a trader, from what it sees and how many it follows
 #   searchgraph(...)      the follow graph as a course directed graph, for findshortestpath(...)
 #   followercounts(...)   the number of followers of each trader
+#   traderlinks(...)      the pairs of traders where one follows the other, the links of a picture of the graph
+#   traderpositions(...)  the place of each trader in a picture of the graph
 #   dealerprice(...)      the dealer's price, cash / shares
 #   step!(...)            one step of the market: traders, budgets, queues, matching, the dealer, canceling
 #   simulate(...)         a run of many steps, with a record of each step
@@ -407,12 +409,12 @@ Find the place of each trader in a picture of the social graph. Each kind of gra
 
 - `GridSocialGraph()`: the traders sit on the grid, row by row from the top left, as the grid numbers them.
 - `SmallWorldSocialGraph()`: the traders sit on a ring in trader-number order, with trader 1 at the top.
-- `RandomSocialGraph()` and `PreferentialSocialGraph()`: a spring layout. Each link pulls its two
-  traders together, and every pair of traders pushes apart. A trader with many links ends up near
-  the middle. The traders then spread evenly over a circle, so the dots do not pile up in the
-  middle: each trader keeps its direction from the middle, and the traders keep their order of
-  distance from the middle. A trader with no links, one who follows no one and has no followers,
-  sits on a ring around the picture.
+- `RandomSocialGraph()` and `PreferentialSocialGraph()`: a spring layout of the traders with links.
+  Each link pulls its two traders together, and every pair of these traders pushes apart. A trader
+  with many links ends up near the middle. The traders then spread evenly over a circle, so the dots
+  do not pile up in the middle: each trader keeps its direction from the middle, and the traders keep
+  their order of distance from the middle. A trader with no links, one who follows no one and has no
+  followers, sits on a ring around the picture.
 
 The same graph and the same seed give the same picture.
 
@@ -423,6 +425,10 @@ The same graph and the same seed give the same picture.
 ### Returns
 An `Array{Float64, 2}` with one row per trader: column 1 is the `x` and column 2 is the `y` of the
 trader, each from `-1` to `1`.
+
+### Throws
+- an `ArgumentError` for a `GridSocialGraph()` whose number of traders is not a square with a side of
+  2 or more. The `build(...)` function never makes such a grid, but a grid built by hand can be one.
 
 ### Example
 ```julia
@@ -446,6 +452,11 @@ function _positions(kind::GridSocialGraph, graph::MySocialGraphModel, rng::Abstr
     N = length(graph.followed); # the number of traders
     side = isqrt(N); # the side of the square
     positions = zeros(Float64, N, 2); # row k: the x and y of trader k
+
+    # check the grid: the traders must fill a square with a side of 2 or more, or the lattice has no spacing -
+    if (side < 2) || (side * side != N)
+        throw(ArgumentError("a grid picture needs a square number of traders with a side of 2 or more, not $(N) traders"));
+    end
 
     # each trader in turn: columns run left to right, rows run top to bottom -
     for k ∈ 1:N
